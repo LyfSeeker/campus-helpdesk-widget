@@ -20,19 +20,21 @@ interface SchoolSearchEntry {
   keywords: string;
 }
 
-interface CampusCard {
+interface CampusFacilityItem {
   id: string;
+  num: string;
+  tabLabel: string;
   category: string;
   title: string;
   description: string;
   meta: string;
-  icon: 'admissions' | 'labs' | 'sports' | 'bus' | 'curriculum' | 'office';
+  highlights: string[];
+  imageUrl: string;
   keywords: string;
 }
 
 interface HeroSlide {
   id: string;
-  label: string;
   videoUrl: string;
   posterUrl: string;
 }
@@ -46,7 +48,7 @@ interface CampusGalleryItem {
 
 interface SchoolNotice {
   date: string;
-  tag: string;
+  department: string;
   title: string;
 }
 
@@ -60,7 +62,7 @@ interface SchoolNotice {
       <div class="top-strip">
         <div class="container top-strip-inner">
           <div class="strip-left">
-            <span class="strip-badge">Admissions Open 2026–27</span>
+            <span class="strip-accent">Admissions Open 2026–27</span>
             <span>CBSE Affiliation No: 930012 • Irinjalakuda, Thrissur, Kerala</span>
           </div>
           <div class="strip-right">
@@ -89,7 +91,7 @@ interface SchoolNotice {
           <nav class="nav-links" aria-label="Main Navigation">
             <a href="#about">About</a>
             <a href="#admissions">Admissions</a>
-            <a href="#facilities">Facilities</a>
+            <a href="#facilities">Academics</a>
             <a href="#campus-life">Campus Life</a>
             <a href="#contact">Contact</a>
           </nav>
@@ -161,7 +163,7 @@ interface SchoolNotice {
         </div>
       </header>
 
-      <!-- Full-Bleed Hero with Background School Video Slideshow -->
+      <!-- Full-Bleed Hero with Clean Automatic School Video Slideshow -->
       <section id="about" class="hero">
         <div class="hero-media-layer" aria-hidden="true">
           @for (slide of heroSlides; track slide.id; let i = $index) {
@@ -180,7 +182,7 @@ interface SchoolNotice {
                   (error)="markVideoFailed(slide.id)"
                 ></video>
               } @else {
-                <img class="hero-fallback-img" [src]="slide.posterUrl" [alt]="slide.label" />
+                <img class="hero-fallback-img" [src]="slide.posterUrl" alt="" />
               }
             </div>
           }
@@ -189,12 +191,15 @@ interface SchoolNotice {
 
         <div class="container hero-grid">
           <div class="hero-copy">
-            <span class="hero-pill">Established 2004 • Thrissur District, Kerala</span>
+            <div class="hero-kicker">
+              <span class="kicker-rule"></span>
+              <span>CBSE Affiliated • Koodalmanikyam Road, Irinjalakuda</span>
+            </div>
             <h1>Empowering Young Minds in the Heart of Irinjalakuda</h1>
             <p class="hero-desc">
               ABC Public School offers holistic CBSE education from Kindergarten to Senior Secondary
-              on Koodalmanikyam Road, combining modern STEM classrooms, cultural values, and vibrant
-              campus life.
+              on Koodalmanikyam Road, combining modern laboratories, strong academic values, and
+              vibrant campus life.
             </p>
 
             <div class="hero-actions">
@@ -215,49 +220,7 @@ interface SchoolNotice {
               <div class="stat-divider" aria-hidden="true"></div>
               <div class="stat-item">
                 <strong>12,000+</strong>
-                <span>Library Books</span>
-              </div>
-            </div>
-
-            <!-- Background Video Slideshow Controls -->
-            <div class="slideshow-bar" aria-label="Campus video slideshow controls">
-              <span class="slide-caption">{{ heroSlides[activeSlide()].label }}</span>
-              <div class="slide-controls">
-                <button
-                  type="button"
-                  class="slide-ctrl-btn"
-                  aria-label="Previous campus video"
-                  (click)="prevSlide()"
-                >
-                  ‹
-                </button>
-                <button
-                  type="button"
-                  class="slide-ctrl-btn"
-                  [attr.aria-label]="slideshowPaused() ? 'Play slideshow' : 'Pause slideshow'"
-                  (click)="togglePause()"
-                >
-                  {{ slideshowPaused() ? '▶' : '❚❚' }}
-                </button>
-                <button
-                  type="button"
-                  class="slide-ctrl-btn"
-                  aria-label="Next campus video"
-                  (click)="nextSlide()"
-                >
-                  ›
-                </button>
-                <div class="slide-dots">
-                  @for (slide of heroSlides; track slide.id; let i = $index) {
-                    <button
-                      type="button"
-                      class="slide-dot"
-                      [class.dot-active]="activeSlide() === i"
-                      [attr.aria-label]="'Show ' + slide.label"
-                      (click)="goToSlide(i)"
-                    ></button>
-                  }
-                </div>
+                <span>Library Volumes</span>
               </div>
             </div>
           </div>
@@ -297,135 +260,101 @@ interface SchoolNotice {
         </div>
       </section>
 
-      <!-- Facilities & Academics Section -->
+      <!-- School Marquee Ribbon -->
+      <div class="campus-ticker" aria-hidden="true">
+        <div class="ticker-track">
+          <span>CBSE Affiliation 930012</span><span class="ticker-sep">★</span>
+          <span>Admissions Open 2026–27 (Nursery – Class IX &amp; XI)</span><span class="ticker-sep">★</span>
+          <span>14 School Bus Routes Across Thrissur District</span><span class="ticker-sep">★</span>
+          <span>12,000+ Volume Library &amp; Reading Hall</span><span class="ticker-sep">★</span>
+          <span>Physics, Chemistry, Biology &amp; Robotics Labs</span><span class="ticker-sep">★</span>
+          <span>CBSE Affiliation 930012</span><span class="ticker-sep">★</span>
+          <span>Admissions Open 2026–27 (Nursery – Class IX &amp; XI)</span><span class="ticker-sep">★</span>
+          <span>14 School Bus Routes Across Thrissur District</span><span class="ticker-sep">★</span>
+          <span>12,000+ Volume Library &amp; Reading Hall</span><span class="ticker-sep">★</span>
+          <span>Physics, Chemistry, Biology &amp; Robotics Labs</span><span class="ticker-sep">★</span>
+        </div>
+      </div>
+
+      <!-- Creative Interactive Academics & Infrastructure Section -->
       <section id="facilities" class="section academic-bg">
         <div class="container">
           <div class="section-head">
             <div>
-              <span class="section-eyebrow">Academics &amp; Infrastructure</span>
-              <h2 class="section-title">A Campus Built for Curious Learners</h2>
+              <div class="editorial-kicker">Academics &amp; Infrastructure</div>
+              <h2 class="section-title">Designed for Discovery, Discipline &amp; Growth</h2>
             </div>
             <p class="section-sub">
-              Modern classrooms, dedicated laboratories, safe transport, and supportive faculty across
-              every stage of schooling.
+              Explore our learning spaces, admissions process, transport network, and campus desk.
             </p>
           </div>
 
-          <div class="cards-grid">
-            @for (card of campusCards; track card.id) {
-              <article
-                [id]="card.id"
-                class="info-card"
-                [class.section-highlight]="highlightedId() === card.id"
+          <!-- Numbered Interactive Spotlight Stage -->
+          <div class="spotlight-tabs" role="tablist" aria-label="Campus pillars">
+            @for (item of facilities; track item.id; let i = $index) {
+              <button
+                type="button"
+                role="tab"
+                class="spotlight-tab"
+                [class.tab-active]="activeFacilityIndex() === i"
+                [attr.aria-selected]="activeFacilityIndex() === i"
+                (click)="selectFacility(i)"
               >
-                <div class="card-top">
-                  <span class="card-icon" aria-hidden="true">
-                    @switch (card.icon) {
-                      @case ('admissions') {
-                        <svg viewBox="0 0 24 24" fill="none">
-                          <path
-                            d="M12 3L2 8l10 5 10-5-10-5z"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                            stroke-linejoin="round"
-                          />
-                          <path
-                            d="M6 10.5V16c0 1.8 2.7 3 6 3s6-1.2 6-3v-5.5"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                            stroke-linecap="round"
-                          />
-                        </svg>
-                      }
-                      @case ('labs') {
-                        <svg viewBox="0 0 24 24" fill="none">
-                          <path
-                            d="M9 3h6M10 3v5l-4.8 8.2A2 2 0 0 0 6.9 19h10.2a2 2 0 0 0 1.7-2.8L14 8V3"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          />
-                        </svg>
-                      }
-                      @case ('sports') {
-                        <svg viewBox="0 0 24 24" fill="none">
-                          <path
-                            d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                            stroke-linecap="round"
-                          />
-                          <path
-                            d="M6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5v-12A2.5 2.5 0 0 1 6.5 3z"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                            stroke-linejoin="round"
-                          />
-                        </svg>
-                      }
-                      @case ('bus') {
-                        <svg viewBox="0 0 24 24" fill="none">
-                          <rect
-                            x="4"
-                            y="4"
-                            width="16"
-                            height="13"
-                            rx="3"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                          />
-                          <path
-                            d="M4 11h16M8 17v2M16 17v2"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                            stroke-linecap="round"
-                          />
-                        </svg>
-                      }
-                      @case ('curriculum') {
-                        <svg viewBox="0 0 24 24" fill="none">
-                          <rect
-                            x="3"
-                            y="4"
-                            width="18"
-                            height="14"
-                            rx="2"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                          />
-                          <path
-                            d="M8 21h8M12 18v3M7 9h10M7 13h6"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                            stroke-linecap="round"
-                          />
-                        </svg>
-                      }
-                      @case ('office') {
-                        <svg viewBox="0 0 24 24" fill="none">
-                          <path
-                            d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3.1 5.2 2 2 0 0 1 5.1 3h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L9.1 10.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                            stroke-linejoin="round"
-                          />
-                        </svg>
-                      }
-                    }
-                  </span>
-                  <span class="card-tag">{{ card.category }}</span>
+                <span class="tab-num">{{ item.num }}</span>
+                <span>{{ item.tabLabel }}</span>
+              </button>
+            }
+          </div>
+
+          @if (activeFacility(); as current) {
+            <div class="spotlight-stage" [attr.data-active]="current.id">
+              <div class="spotlight-media">
+                <img [src]="current.imageUrl" [alt]="current.title" class="spotlight-img" />
+                <div class="spotlight-img-overlay">
+                  <span>{{ current.meta }}</span>
                 </div>
-                <h3>{{ card.title }}</h3>
-                <p>{{ card.description }}</p>
-                <div class="card-meta">{{ card.meta }}</div>
+              </div>
+              <div class="spotlight-body">
+                <div class="spotlight-cat">{{ current.category }}</div>
+                <h3>{{ current.title }}</h3>
+                <p>{{ current.description }}</p>
+                <ul class="spotlight-points">
+                  @for (point of current.highlights; track point) {
+                    <li>{{ point }}</li>
+                  }
+                </ul>
+                <a href="#contact" class="spotlight-link">Connect with School Office →</a>
+              </div>
+            </div>
+          }
+
+          <!-- Animated Real-Photography Bento Showcase -->
+          <div class="bento-grid">
+            @for (item of facilities; track item.id; let i = $index) {
+              <article
+                [id]="item.id"
+                class="photo-tile"
+                [class.tile-wide]="i === 0"
+                [class.tile-selected]="activeFacilityIndex() === i"
+                [class.section-highlight]="highlightedId() === item.id"
+                [style.animation-delay]="i * 70 + 'ms'"
+                (click)="selectFacility(i)"
+              >
+                <img [src]="item.imageUrl" [alt]="item.title" loading="lazy" />
+                <div class="tile-gold-bar"></div>
+                <div class="tile-scrim"></div>
+                <div class="tile-content">
+                  <span class="tile-meta">{{ item.num }} • {{ item.category }}</span>
+                  <h3>{{ item.title }}</h3>
+                  <p>{{ item.description }}</p>
+                </div>
               </article>
             }
           </div>
         </div>
       </section>
 
-      <!-- Campus Life Gallery & School Notice Board -->
+      <!-- Campus Life Photo Gallery & Notice Board -->
       <section
         id="campus-life"
         class="section campus-life-section"
@@ -434,11 +363,11 @@ interface SchoolNotice {
         <div class="container">
           <div class="section-head">
             <div>
-              <span class="section-eyebrow">Campus Gallery &amp; Circulars</span>
+              <div class="editorial-kicker">Campus Gallery &amp; Circulars</div>
               <h2 class="section-title">Life at ABC Public School</h2>
             </div>
             <p class="section-sub">
-              Snapshots from our Irinjalakuda campus alongside upcoming school events and notices.
+              Everyday moments across classrooms, laboratories, reading halls, and sports courts.
             </p>
           </div>
 
@@ -446,7 +375,9 @@ interface SchoolNotice {
             <div class="gallery-grid">
               @for (photo of campusGallery; track photo.id) {
                 <figure class="gallery-card">
-                  <img [src]="photo.imageUrl" [alt]="photo.title" loading="lazy" />
+                  <div class="gallery-img-wrap">
+                    <img [src]="photo.imageUrl" [alt]="photo.title" loading="lazy" />
+                  </div>
                   <figcaption>
                     <strong>{{ photo.title }}</strong>
                     <span>{{ photo.subtitle }}</span>
@@ -461,15 +392,15 @@ interface SchoolNotice {
               [class.section-highlight]="highlightedId() === 'notices'"
             >
               <div class="notice-head">
-                <span class="notice-pin">Campus Bulletin</span>
+                <span class="notice-kicker">Official Circulars</span>
                 <h3>School Notice Board</h3>
               </div>
               <ul class="notice-list">
                 @for (notice of schoolNotices; track notice.title) {
                   <li>
                     <div class="notice-meta">
-                      <span class="notice-date">{{ notice.date }}</span>
-                      <span class="notice-tag">{{ notice.tag }}</span>
+                      <span>{{ notice.date }}</span>
+                      <span>{{ notice.department }}</span>
                     </div>
                     <p>{{ notice.title }}</p>
                   </li>
@@ -504,442 +435,53 @@ interface SchoolNotice {
   `,
   styles: [
     `
-      .site-header {
-        background: rgba(255, 255, 255, 0.96);
-        backdrop-filter: blur(8px);
-        border-bottom: 1px solid #e5dfd3;
-        position: sticky;
-        top: 0;
-        z-index: 25;
-      }
-
-      .nav-inner {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 11px 0;
-        gap: 16px;
-      }
-
-      .school-brand {
-        display: flex;
-        align-items: center;
-        gap: 11px;
-        text-decoration: none;
-        flex-shrink: 0;
-      }
-
-      .school-crest-img {
-        width: 44px;
-        height: 44px;
-        object-fit: contain;
-      }
-
-      .school-name {
-        font-size: 17px;
-        font-weight: 700;
-        letter-spacing: -0.015em;
-        color: #0b1d45;
-      }
-
-      .school-loc {
-        font-size: 12px;
-        color: #64748b;
-      }
-
-      .nav-links {
-        display: flex;
-        gap: 20px;
-        margin-left: auto;
-      }
-
-      .nav-links a {
-        text-decoration: none;
-        color: #1e293b;
-        font-size: 13.75px;
-        font-weight: 600;
-      }
-
-      .nav-links a:hover {
-        color: #1d4ed8;
-      }
-
       /* Normal Website Search */
-      .site-search {
-        position: relative;
-        width: 265px;
-        flex-shrink: 0;
-      }
-
-      .search-bar {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        background: #f4f1ea;
-        border: 1px solid #d6cfc1;
-        border-radius: 999px;
-        padding: 6px 12px;
-      }
-
-      .search-bar:focus-within {
-        background: #ffffff;
-        border-color: #1d4ed8;
-        box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
-      }
-
-      .search-icon {
-        width: 15px;
-        height: 15px;
-        color: #64748b;
-        flex-shrink: 0;
-      }
-
-      .search-input {
-        border: none;
-        background: transparent;
-        outline: none;
-        width: 100%;
-        font-size: 13.25px;
-        color: #0f172a;
-        font-family: inherit;
-      }
-
-      .search-input::-webkit-search-cancel-button {
-        -webkit-appearance: none;
-        appearance: none;
-      }
-
-      .search-clear {
-        border: 0;
-        background: #e2dcd0;
-        color: #334155;
-        width: 18px;
-        height: 18px;
-        font-size: 13px;
-      }
-
-      .search-dropdown {
-        position: absolute;
-        top: calc(100% + 8px);
-        right: 0;
-        width: min(360px, 90vw);
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
-        box-shadow: 0 18px 38px rgba(15, 23, 42, 0.16);
-        overflow: hidden;
-        z-index: 40;
-      }
-
-      .dropdown-meta {
-        padding: 8px 14px;
-        font-size: 11px;
-        font-weight: 700;
-        color: #64748b;
-        background: #f8fafc;
-        border-bottom: 1px solid #e2e8f0;
-        text-transform: uppercase;
-      }
-
-      .search-item {
-        width: 100%;
-        text-align: left;
-        border: none;
-        border-bottom: 1px solid #f1f5f9;
-        background: #ffffff;
-        padding: 11px 14px;
-        cursor: pointer;
-        display: block;
-        font-family: inherit;
-      }
-
-      .search-item:hover {
-        background: #eff6ff;
-      }
-
-      .item-cat {
-        display: inline-block;
-        font-size: 10.5px;
-        font-weight: 700;
-        color: #1d4ed8;
-        background: #dbeafe;
-        padding: 2px 7px;
-        border-radius: 999px;
-        margin-bottom: 4px;
-      }
-
-      .item-title {
-        font-size: 13.5px;
-        font-weight: 600;
-        color: #0f172a;
-      }
-
-      .item-summary {
-        font-size: 12px;
-        color: #475569;
-      }
-
-      .search-empty {
-        padding: 16px 14px;
-        font-size: 13px;
-        color: #334155;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-
-      .search-empty span {
-        font-size: 12px;
-        color: #64748b;
-      }
+      .site-search { position: relative; width: 265px; flex-shrink: 0; }
+      .search-bar { display: flex; align-items: center; gap: 8px; background: #f4f1ea; border: 1px solid #d6cfc1; border-radius: 999px; padding: 6px 12px; }
+      .search-bar:focus-within { background: #fff; border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14); }
+      .search-icon { width: 15px; height: 15px; color: #64748b; flex-shrink: 0; }
+      .search-input { border: 0; background: transparent; outline: none; width: 100%; font-size: 13.25px; color: #0f172a; font-family: inherit; }
+      .search-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+      .search-clear { border: 0; background: #e2dcd0; color: #334155; width: 18px; height: 18px; border-radius: 50%; font-size: 13px; cursor: pointer; display: grid; place-items: center; padding: 0; }
+      .search-dropdown { position: absolute; top: calc(100% + 8px); right: 0; width: min(360px, 90vw); background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 18px 38px rgba(15, 23, 42, 0.16); overflow: hidden; z-index: 40; }
+      .dropdown-meta { padding: 8px 14px; font-size: 11px; font-weight: 700; color: #64748b; background: #f8fafc; border-bottom: 1px solid #e2e8f0; text-transform: uppercase; }
+      .search-item { width: 100%; text-align: left; border: 0; border-bottom: 1px solid #f1f5f9; background: #fff; padding: 11px 14px; cursor: pointer; display: block; font-family: inherit; }
+      .search-item:hover { background: #eff6ff; }
+      .item-cat { display: block; font-size: 10.5px; font-weight: 700; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px; }
+      .item-title { font-size: 13.5px; font-weight: 600; color: #0f172a; }
+      .item-summary { font-size: 12px; color: #475569; }
+      .search-empty { padding: 16px 14px; font-size: 13px; color: #334155; display: flex; flex-direction: column; gap: 4px; }
+      .search-empty span { font-size: 12px; color: #64748b; }
 
       /* Hero Video Slideshow */
-      .hero {
-        position: relative;
-        overflow: hidden;
-        padding: 58px 0;
-        background: #0b1d45;
-        color: #ffffff;
-      }
+      .hero { position: relative; overflow: hidden; padding: 66px 0; background: #0b1d45; color: #fff; }
+      .hero-media-layer { position: absolute; inset: 0; z-index: 0; }
+      .hero-slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1s ease; }
+      .hero-slide.slide-active { opacity: 1; }
+      .hero-video, .hero-fallback-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .hero-fallback-img { animation: softZoom 12s ease-in-out infinite alternate; }
+      .hero-scrim { position: absolute; inset: 0; background: linear-gradient(105deg, rgba(10, 24, 58, 0.9) 0%, rgba(14, 34, 78, 0.72) 55%, rgba(10, 24, 58, 0.54) 100%); }
+      .hero-grid { position: relative; z-index: 2; display: grid; grid-template-columns: 1.2fr 0.92fr; gap: 36px; align-items: center; }
+      .hero-copy { animation: fadeUpIn 0.7s ease both; }
+      .hero-kicker { display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #fcd34d; margin-bottom: 14px; }
+      .kicker-rule { width: 28px; height: 2px; background: #f59e0b; display: inline-block; }
+      .hero h1 { margin: 0 0 14px; font-size: 38px; letter-spacing: -0.025em; line-height: 1.14; color: #fff; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.25); }
+      .hero-desc { margin: 0 0 24px; font-size: 15.5px; line-height: 1.65; color: #e2e8f0; }
+      .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+      .btn-primary, .btn-secondary { display: inline-block; padding: 11px 22px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none; transition: transform 0.16s, background-color 0.16s; }
+      .btn-primary { background: #f59e0b; color: #0b1d45; }
+      .btn-primary:hover { background: #fbbf24; transform: translateY(-2px); }
+      .btn-secondary { background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255, 255, 255, 0.35); }
+      .btn-secondary:hover { background: rgba(255, 255, 255, 0.22); transform: translateY(-2px); }
 
-      .hero-media-layer {
-        position: absolute;
-        inset: 0;
-        z-index: 0;
-      }
+      .hero-stats { margin-top: 26px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.2); display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+      .stat-item { display: flex; flex-direction: column; }
+      .stat-item strong { font-size: 17px; color: #fff; }
+      .stat-item span { font-size: 12px; color: #cbd5e1; }
+      .stat-divider { width: 1px; height: 28px; background: rgba(255, 255, 255, 0.25); }
 
-      .hero-slide {
-        position: absolute;
-        inset: 0;
-        opacity: 0;
-        transition: opacity 0.9s ease;
-      }
-
-      .hero-slide.slide-active {
-        opacity: 1;
-      }
-
-      .hero-video,
-      .hero-fallback-img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        display: block;
-      }
-
-      .hero-fallback-img {
-        animation: kenBurns 12s ease-in-out infinite alternate;
-      }
-
-      @keyframes kenBurns {
-        from {
-          transform: scale(1);
-        }
-        to {
-          transform: scale(1.07);
-        }
-      }
-
-      .hero-scrim {
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(
-          105deg,
-          rgba(10, 24, 58, 0.9) 0%,
-          rgba(14, 34, 78, 0.72) 55%,
-          rgba(10, 24, 58, 0.56) 100%
-        );
-      }
-
-      .hero-grid {
-        position: relative;
-        z-index: 2;
-        display: grid;
-        grid-template-columns: 1.2fr 0.92fr;
-        gap: 34px;
-        align-items: center;
-      }
-
-      .hero-pill {
-        display: inline-block;
-        background: rgba(245, 158, 11, 0.18);
-        color: #fcd34d;
-        border: 1px solid rgba(252, 211, 77, 0.45);
-        font-size: 12px;
-        font-weight: 600;
-        padding: 5px 12px;
-        border-radius: 999px;
-        margin-bottom: 14px;
-      }
-
-      .hero h1 {
-        margin: 0 0 14px;
-        font-size: 37px;
-        letter-spacing: -0.025em;
-        line-height: 1.15;
-        color: #ffffff;
-        text-shadow: 0 2px 14px rgba(0, 0, 0, 0.25);
-      }
-
-      .hero-desc {
-        margin: 0 0 24px;
-        font-size: 15.5px;
-        line-height: 1.65;
-        color: #e2e8f0;
-      }
-
-      .hero-actions {
-        display: flex;
-        gap: 12px;
-        flex-wrap: wrap;
-      }
-
-      .btn-primary,
-      .btn-secondary {
-        display: inline-block;
-        padding: 11px 20px;
-        border-radius: 10px;
-        font-size: 14px;
-        font-weight: 600;
-        text-decoration: none;
-        transition: transform 0.15s ease, background-color 0.15s ease;
-      }
-
-      .btn-primary {
-        background: #f59e0b;
-        color: #0b1d45;
-      }
-
-      .btn-primary:hover {
-        background: #fbbf24;
-        transform: translateY(-1px);
-      }
-
-      .btn-secondary {
-        background: rgba(255, 255, 255, 0.14);
-        color: #ffffff;
-        border: 1px solid rgba(255, 255, 255, 0.35);
-      }
-
-      .btn-secondary:hover {
-        background: rgba(255, 255, 255, 0.22);
-        transform: translateY(-1px);
-      }
-
-      .hero-stats {
-        margin-top: 24px;
-        padding-top: 18px;
-        border-top: 1px solid rgba(255, 255, 255, 0.2);
-        display: flex;
-        align-items: center;
-        gap: 20px;
-        flex-wrap: wrap;
-      }
-
-      .stat-item {
-        display: flex;
-        flex-direction: column;
-      }
-
-      .stat-item strong {
-        font-size: 16.5px;
-        color: #ffffff;
-      }
-
-      .stat-item span {
-        font-size: 12px;
-        color: #cbd5e1;
-      }
-
-      .stat-divider {
-        width: 1px;
-        height: 28px;
-        background: rgba(255, 255, 255, 0.25);
-      }
-
-      .slideshow-bar {
-        margin-top: 20px;
-        display: inline-flex;
-        align-items: center;
-        gap: 14px;
-        flex-wrap: wrap;
-        background: rgba(11, 29, 69, 0.72);
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        border-radius: 999px;
-        padding: 6px 12px;
-      }
-
-      .slide-caption {
-        font-size: 12px;
-        color: #e2e8f0;
-        font-weight: 500;
-      }
-
-      .slide-controls {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-
-      .slide-ctrl-btn,
-      .search-clear {
-        border-radius: 50%;
-        cursor: pointer;
-        display: grid;
-        place-items: center;
-        padding: 0;
-      }
-
-      .slide-ctrl-btn {
-        width: 24px;
-        height: 24px;
-        border: 1px solid rgba(255, 255, 255, 0.25);
-        background: rgba(255, 255, 255, 0.12);
-        color: #fff;
-        font-size: 12px;
-      }
-
-      .slide-dots {
-        display: flex;
-        gap: 5px;
-        margin-left: 4px;
-      }
-
-      .slide-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 999px;
-        border: 0;
-        padding: 0;
-        background: rgba(255, 255, 255, 0.35);
-        cursor: pointer;
-        transition: width 0.2s, background-color 0.2s;
-      }
-
-      .slide-dot.dot-active {
-        width: 20px;
-        background: #f59e0b;
-      }
-
-      .hero-card {
-        background: rgba(255, 255, 255, 0.96);
-        color: #0f172a;
-        border: 1px solid rgba(255, 255, 255, 0.6);
-        border-top: 4px solid #f59e0b;
-        border-radius: 16px;
-        padding: 24px;
-        box-shadow: 0 20px 44px rgba(8, 18, 42, 0.32);
-      }
-
-      .hero-card-head {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-bottom: 16px;
-        padding-bottom: 14px;
-        border-bottom: 1px solid #e2e8f0;
-      }
-
+      .hero-card { animation: fadeUpIn 0.85s ease 0.12s both; background: rgba(255, 255, 255, 0.96); color: #0f172a; border-top: 4px solid #f59e0b; border-radius: 14px; padding: 24px; box-shadow: 0 20px 44px rgba(8, 18, 42, 0.34); }
+      .hero-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0; }
       .mini-crest { width: 40px; height: 40px; }
       .hero-card-head h3 { margin: 0; font-size: 16.5px; color: #0b1d45; }
       .hero-card-head span { font-size: 12.25px; color: #64748b; }
@@ -948,302 +490,75 @@ interface SchoolNotice {
       .snapshot-row dt { font-weight: 600; color: #0b1d45; }
       .snapshot-row dd { margin: 0; color: #475569; }
 
-      /* Warm School-Like Academic Body */
-      .section {
-        padding: 52px 0;
-      }
+      /* Academics & Infrastructure Creative Section */
+      .section { padding: 56px 0; }
+      .academic-bg { background: linear-gradient(180deg, #fbf8f1 0%, #f5efe2 100%); border-bottom: 1px solid #e6decb; }
+      .campus-life-section { background: #f3efe6; }
+      .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 24px; flex-wrap: wrap; }
+      .editorial-kicker { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #b45309; margin-bottom: 4px; }
+      .section-title { margin: 0; font-size: 27px; letter-spacing: -0.02em; color: #0b1d45; }
+      .section-sub { margin: 0; max-width: 420px; font-size: 14px; line-height: 1.55; color: #475569; }
 
-      .academic-bg {
-        background-color: #fbf8f1;
-        background-image:
-          radial-gradient(at 10% 15%, rgba(219, 234, 254, 0.55) 0, transparent 48%),
-          radial-gradient(at 92% 85%, rgba(254, 243, 199, 0.65) 0, transparent 48%);
-        border-bottom: 1px solid #ebe4d5;
-      }
+      /* Interactive Spotlight Stage */
+      .spotlight-tabs { display: flex; gap: 8px; border-bottom: 2px solid #e5dccb; margin-bottom: 22px; overflow-x: auto; }
+      .spotlight-tab { border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; background: transparent; padding: 10px 14px; font-family: inherit; font-size: 13.5px; font-weight: 600; color: #475569; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; transition: color 0.18s, border-color 0.18s; }
+      .spotlight-tab:hover { color: #0b1d45; }
+      .spotlight-tab.tab-active { color: #0b1d45; border-bottom-color: #d97706; }
+      .tab-num { font-size: 11px; color: #b45309; font-weight: 700; }
 
-      .campus-life-section {
-        background-color: #f3efe6;
-        background-image: radial-gradient(rgba(15, 37, 84, 0.05) 1px, transparent 1px);
-        background-size: 22px 22px;
-      }
+      .spotlight-stage { display: grid; grid-template-columns: 1.08fr 1fr; background: #fff; border: 1px solid #e5dccb; border-radius: 16px; overflow: hidden; box-shadow: 0 14px 34px rgba(11, 29, 69, 0.08); margin-bottom: 28px; animation: fadeUpIn 0.35s ease; }
+      .spotlight-media { position: relative; min-height: 310px; overflow: hidden; background: #0b1d45; }
+      .spotlight-img { width: 100%; height: 100%; object-fit: cover; display: block; animation: softZoom 10s ease-in-out infinite alternate; }
+      .spotlight-img-overlay { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 20px; background: linear-gradient(transparent, rgba(11, 29, 69, 0.85)); color: #fef3c7; font-size: 12.5px; font-weight: 600; }
+      .spotlight-body { padding: 28px 30px; display: flex; flex-direction: column; justify-content: center; }
+      .spotlight-cat { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #b45309; margin-bottom: 6px; }
+      .spotlight-body h3 { margin: 0 0 10px; font-size: 23px; color: #0b1d45; }
+      .spotlight-body p { margin: 0 0 16px; font-size: 14.5px; line-height: 1.65; color: #475569; }
+      .spotlight-points { margin: 0 0 18px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 13.5px; color: #1e293b; }
+      .spotlight-points li::before { content: "— "; color: #d97706; font-weight: 700; }
+      .spotlight-link { font-size: 13.5px; font-weight: 700; color: #1d4ed8; text-decoration: none; align-self: flex-start; }
+      .spotlight-link:hover { text-decoration: underline; }
 
-      .section-head {
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 20px;
-        margin-bottom: 26px;
-        flex-wrap: wrap;
-      }
+      /* Asymmetric Photo Bento Mosaic */
+      .bento-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+      .photo-tile { position: relative; height: 240px; border-radius: 14px; overflow: hidden; cursor: pointer; background: #0b1d45; animation: fadeUpIn 0.55s ease both; box-shadow: 0 8px 22px rgba(11, 29, 69, 0.1); transition: transform 0.25s ease, box-shadow 0.25s ease; }
+      .photo-tile.tile-wide { grid-column: span 2; }
+      .photo-tile:hover { transform: translateY(-4px); box-shadow: 0 16px 32px rgba(11, 29, 69, 0.18); }
+      .photo-tile.tile-selected { outline: 3px solid #f59e0b; outline-offset: 2px; }
+      .photo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.55s ease; }
+      .photo-tile:hover img { transform: scale(1.07); }
+      .tile-gold-bar { position: absolute; top: 0; left: 0; height: 3.5px; width: 0; background: #f59e0b; z-index: 3; transition: width 0.35s ease; }
+      .photo-tile:hover .tile-gold-bar, .photo-tile.tile-selected .tile-gold-bar { width: 100%; }
+      .tile-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 29, 69, 0.15) 20%, rgba(11, 29, 69, 0.9) 100%); z-index: 1; }
+      .tile-content { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 20px; z-index: 2; color: #fff; }
+      .tile-meta { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #fcd34d; margin-bottom: 4px; }
+      .tile-content h3 { margin: 0 0 5px; font-size: 17.5px; color: #fff; }
+      .tile-content p { margin: 0; font-size: 12.75px; line-height: 1.45; color: #e2e8f0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-      .section-eyebrow {
-        display: inline-block;
-        font-size: 11.5px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.07em;
-        color: #b45309;
-        margin-bottom: 4px;
-      }
+      /* Gallery & Notice Board */
+      .campus-split { display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 22px; align-items: start; }
+      .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+      .gallery-card { margin: 0; background: #fff; border: 1px solid #e5dccb; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05); transition: transform 0.2s; }
+      .gallery-card:hover { transform: translateY(-3px); }
+      .gallery-img-wrap { overflow: hidden; height: 172px; }
+      .gallery-card img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.45s ease; }
+      .gallery-card:hover img { transform: scale(1.06); }
+      .gallery-card figcaption { padding: 11px 14px; display: flex; flex-direction: column; gap: 2px; }
+      .gallery-card strong { font-size: 14px; color: #0b1d45; }
+      .gallery-card span { font-size: 12px; color: #64748b; }
 
-      .section-title {
-        margin: 0;
-        font-size: 25px;
-        letter-spacing: -0.02em;
-        color: #0b1d45;
-      }
-
-      .section-sub {
-        margin: 0;
-        max-width: 420px;
-        font-size: 14px;
-        line-height: 1.55;
-        color: #475569;
-      }
-
-      .cards-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 20px;
-      }
-
-      .info-card,
-      .gallery-card,
-      .notice-board {
-        background: #ffffff;
-        border: 1px solid #e7e0d2;
-        border-radius: 14px;
-      }
-
-      .info-card {
-        padding: 22px;
-        display: flex;
-        flex-direction: column;
-        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
-        transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-      }
-
-      .info-card:hover,
-      .gallery-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 12px 26px rgba(11, 29, 69, 0.08);
-        border-color: #cbd5e1;
-      }
-
-      .card-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 14px;
-      }
-
-      .card-icon {
-        width: 38px;
-        height: 38px;
-        border-radius: 10px;
-        background: #eff6ff;
-        color: #1d4ed8;
-        display: grid;
-        place-items: center;
-      }
-
-      .card-icon svg {
-        width: 20px;
-        height: 20px;
-      }
-
-      .card-tag {
-        font-size: 11px;
-        font-weight: 600;
-        color: #92400e;
-        background: #fef3c7;
-        padding: 3px 9px;
-        border-radius: 999px;
-      }
-
-      .info-card h3 {
-        margin: 0 0 8px;
-        font-size: 16.5px;
-        color: #0b1d45;
-      }
-
-      .info-card p {
-        margin: 0 0 14px;
-        font-size: 13.75px;
-        line-height: 1.6;
-        color: #475569;
-        flex: 1 0 auto;
-      }
-
-      .card-meta {
-        padding-top: 10px;
-        border-top: 1px solid #f1f5f9;
-        font-size: 12px;
-        font-weight: 600;
-        color: #1d4ed8;
-      }
-
-      .campus-split {
-        display: grid;
-        grid-template-columns: 1.35fr 0.85fr;
-        gap: 22px;
-        align-items: start;
-      }
-
-      .gallery-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 16px;
-      }
-
-      .gallery-card {
-        margin: 0;
-        overflow: hidden;
-        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
-        transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-      }
-
-      .gallery-card img {
-        width: 100%;
-        height: 168px;
-        object-fit: cover;
-        display: block;
-      }
-
-      .gallery-card figcaption {
-        padding: 11px 14px;
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-
-      .gallery-card strong {
-        font-size: 14px;
-        color: #0b1d45;
-      }
-
-      .gallery-card span {
-        font-size: 12px;
-        color: #64748b;
-      }
-
-      .notice-board {
-        border-top: 4px solid #0b1d45;
-        padding: 20px;
-        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
-      }
-
-      .notice-head {
-        margin-bottom: 14px;
-        padding-bottom: 12px;
-        border-bottom: 1px solid #f1f5f9;
-      }
-
-      .notice-pin {
-        display: inline-block;
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        color: #b45309;
-        letter-spacing: 0.05em;
-      }
-
-      .notice-head h3 {
-        margin: 4px 0 0;
-        font-size: 18px;
-        color: #0b1d45;
-      }
-
-      .notice-list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-
-      .notice-list li {
-        padding-bottom: 12px;
-        border-bottom: 1px dashed #e2e8f0;
-      }
-
-      .notice-list li:last-child {
-        border-bottom: none;
-        padding-bottom: 0;
-      }
-
-      .notice-meta {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 4px;
-      }
-
-      .notice-date {
-        font-size: 11.5px;
-        font-weight: 600;
-        color: #64748b;
-      }
-
-      .notice-tag {
-        font-size: 10.5px;
-        font-weight: 700;
-        color: #1d4ed8;
-        background: #eff6ff;
-        padding: 2px 8px;
-        border-radius: 999px;
-      }
-
-      .notice-list p {
-        margin: 0;
-        font-size: 13.5px;
-        line-height: 1.45;
-        color: #1e293b;
-        font-weight: 500;
-      }
-
-      .section-highlight {
-        border-color: #1d4ed8 !important;
-        box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.18), 0 14px 30px rgba(15, 23, 42, 0.1) !important;
-      }
+      .section-highlight { outline: 3px solid #1d4ed8 !important; outline-offset: 2px; }
 
       @media (max-width: 960px) {
-        .nav-inner {
-          flex-wrap: wrap;
-        }
-
-        .nav-links {
-          display: none;
-        }
-
-        .hero-grid,
-        .cards-grid,
-        .campus-split {
-          grid-template-columns: 1fr;
-        }
-
-        .hero h1 {
-          font-size: 29px;
-        }
+        .hero-grid, .spotlight-stage, .bento-grid, .campus-split { grid-template-columns: 1fr; }
+        .photo-tile.tile-wide { grid-column: auto; }
+        .hero h1 { font-size: 29px; }
       }
 
       @media (max-width: 600px) {
-        .site-search {
-          width: 100%;
-          order: 3;
-        }
-
-        .gallery-grid,
-        .snapshot-row {
-          grid-template-columns: 1fr;
-        }
-
-        .search-dropdown {
-          left: 0;
-          right: 0;
-          width: 100%;
-        }
+        .site-search { width: 100%; order: 3; }
+        .gallery-grid, .snapshot-row { grid-template-columns: 1fr; }
+        .search-dropdown { left: 0; right: 0; width: 100%; }
       }
     `,
   ],
@@ -1254,157 +569,195 @@ export class DemoSchoolComponent implements OnInit, OnDestroy {
   readonly heroSlides: HeroSlide[] = [
     {
       id: 'classroom',
-      label: 'Campus Film: Interactive Classrooms',
       videoUrl: 'https://assets.mixkit.co/videos/35954/35954-720.mp4',
-      posterUrl: '/assets/campus-classroom.jpg',
+      posterUrl: '/assets/real-classroom.jpg',
     },
     {
       id: 'library',
-      label: 'Campus Film: Central Library & Study Halls',
       videoUrl: 'https://assets.mixkit.co/videos/21589/21589-720.mp4',
-      posterUrl: '/assets/campus-grounds.jpg',
+      posterUrl: '/assets/photo-studyhall.jpg',
     },
     {
       id: 'campus-walk',
-      label: 'Campus Film: Thriving Student Community',
       videoUrl: 'https://assets.mixkit.co/videos/4519/4519-720.mp4',
-      posterUrl: '/assets/campus-exterior.jpg',
+      posterUrl: '/assets/real-sports.jpg',
     },
     {
       id: 'morning-arrival',
-      label: 'Campus Film: Morning School Pathways',
       videoUrl: 'https://assets.mixkit.co/videos/5886/5886-720.mp4',
-      posterUrl: '/assets/campus-lab.jpg',
+      posterUrl: '/assets/photo-books.jpg',
+    },
+  ];
+
+  readonly facilities: CampusFacilityItem[] = [
+    {
+      id: 'admissions',
+      num: '01',
+      tabLabel: 'Admissions',
+      category: 'Admissions 2026–27',
+      title: 'Admissions Open from Nursery to Class IX & Class XI',
+      description:
+        'Applications open in January at our Irinjalakuda campus office for the upcoming academic year across Foundation, Preparatory, Middle, Secondary & Senior Secondary wings.',
+      meta: 'Koodalmanikyam Road Campus • Applications Open January',
+      highlights: [
+        'Required: Birth certificate, previous report card, passport photographs',
+        'Transfer Certificate required for Class II onwards',
+        'Campus admission desk open Mon–Sat, 8:30 AM – 4:00 PM',
+      ],
+      imageUrl: '/assets/photo-admissions.jpg',
+      keywords:
+        'admission apply registration january nursery kg class 1 9 11 birth certificate tc transfer certificate report card photo',
+    },
+    {
+      id: 'labs',
+      num: '02',
+      tabLabel: 'Science & Labs',
+      category: 'STEM & Innovation',
+      title: 'Physics, Chemistry, Biology & Robotics Laboratories',
+      description:
+        'Dedicated subject laboratories paired with two Computer & Robotics innovation labs designed for hands-on experimentation and practical CBSE board readiness.',
+      meta: 'Dedicated Practical Labs & Two Computer Innovation Labs',
+      highlights: [
+        'Full Physics, Chemistry & Biology practical benches with safety supervision',
+        'Dual Computer Science & Robotics coding workstations',
+        'Interactive smart displays across Primary through Class XII classrooms',
+      ],
+      imageUrl: '/assets/photo-lab.jpg',
+      keywords:
+        'stem science lab physics chemistry biology computer robotics innovation smart classroom technology',
+    },
+    {
+      id: 'sports',
+      num: '03',
+      tabLabel: 'Sports & Library',
+      category: 'Library & Athletics',
+      title: '12,000+ Volume Library, Outdoor Courts & Auditorium',
+      description:
+        'Spacious central reading hall alongside outdoor basketball courts, full-size football ground, indoor multi-purpose auditorium, and trained medical infirmary.',
+      meta: 'Central Reading Room • Football Ground & Basketball Court',
+      highlights: [
+        '12,000+ fiction, reference & competitive exam titles',
+        'Outdoor basketball court and full-size football field',
+        'Indoor cultural auditorium and full-time infirmary support',
+      ],
+      imageUrl: '/assets/real-sports.jpg',
+      keywords:
+        'library books reading sports football basketball auditorium infirmary medical clinic playground',
+    },
+    {
+      id: 'transport',
+      num: '04',
+      tabLabel: 'Bus Routes',
+      category: 'Campus Transport',
+      title: '14 School Buses Serving Thrissur District',
+      description:
+        'Safe daily campus transport with trained attendants covering Irinjalakuda town, Chalakudy, Kodungallur, Mala, and Thrissur corridors.',
+      meta: '14 GPS-Tracked Bus Routes • Trained Attendants',
+      highlights: [
+        'Dedicated pickup/drop routes across Chalakudy & Kodungallur',
+        'Coverage spanning Irinjalakuda, Mala & Thrissur routes',
+        'GPS tracking and trained route attendants aboard every bus',
+      ],
+      imageUrl: '/assets/photo-bus.jpg',
+      keywords:
+        'bus transport route chalakudy kodungallur mala irinjalakuda thrissur pickup drop fees',
+    },
+    {
+      id: 'curriculum',
+      num: '05',
+      tabLabel: 'CBSE Curriculum',
+      category: 'Academics',
+      title: 'CBSE Affiliation 930012 • KG to Class XII Streams',
+      description:
+        'Structured NCERT-aligned academics combining strong foundational literacy, Languages including Malayalam & English, Science, Mathematics, and Senior Secondary Science & Commerce streams.',
+      meta: 'NCERT Aligned • Science & Commerce Senior Secondary',
+      highlights: [
+        'Kindergarten timings: 9:00 AM – 12:45 PM (Mon–Fri)',
+        'Regular classes I–XII: 8:45 AM – 3:15 PM (Mon–Fri)',
+        'Senior Secondary Science & Commerce board pathways',
+      ],
+      imageUrl: '/assets/photo-books.jpg',
+      keywords:
+        'cbse syllabus ncert affiliation 930012 kindergarten primary secondary senior science commerce fee scholarship',
+    },
+    {
+      id: 'office',
+      num: '06',
+      tabLabel: 'Classrooms & Desk',
+      category: 'Campus Office & Faculty',
+      title: 'Classrooms, Faculty Guidance & Parent Helpdesk',
+      description:
+        'Bright, ventilated classrooms led by experienced teachers, backed by a responsive Koodalmanikyam Road administrative office for fees, TC, and parent enquiries.',
+      meta: '+91 480 282 5678 • info@abcpublicschool.edu.in',
+      highlights: [
+        'Direct office desk hours: Mon–Sat, 8:30 AM – 4:00 PM',
+        'Fee structure enquiries, bus passes & transfer certificates',
+        'Scheduled parent-teacher academic progress consultations',
+      ],
+      imageUrl: '/assets/real-classroom.jpg',
+      keywords:
+        'office desk phone contact email address koodalmanikyam road fee structure hours appointment classroom',
     },
   ];
 
   readonly campusGallery: CampusGalleryItem[] = [
     {
-      id: 'exterior',
-      title: 'Main Academic Courtyard',
-      subtitle: 'Koodalmanikyam Road Campus, Irinjalakuda',
-      imageUrl: '/assets/campus-exterior.jpg',
+      id: 'library-hall',
+      title: 'Central Reading Hall',
+      subtitle: '12,000+ Volumes & Quiet Study Tables',
+      imageUrl: '/assets/photo-studyhall.jpg',
     },
     {
-      id: 'smart-class',
-      title: 'Smart Interactive Classrooms',
-      subtitle: 'KG to Class XII Learning Spaces',
-      imageUrl: '/assets/campus-classroom.jpg',
+      id: 'classrooms',
+      title: 'Bright School Classrooms',
+      subtitle: 'Engaging Student Spaces, KG – Class XII',
+      imageUrl: '/assets/real-classroom.jpg',
     },
     {
       id: 'stem-lab',
-      title: 'Science & Robotics Labs',
-      subtitle: 'Hands-on Physics, Chemistry, Biology & Coding',
-      imageUrl: '/assets/campus-lab.jpg',
+      title: 'Chemistry & Science Lab',
+      subtitle: 'Hands-on Practical Sessions',
+      imageUrl: '/assets/photo-lab.jpg',
     },
     {
-      id: 'library-sports',
-      title: 'Library & Sports Grounds',
-      subtitle: 'Football Field, Basketball Court & 12,000+ Books',
-      imageUrl: '/assets/campus-grounds.jpg',
+      id: 'sports-grounds',
+      title: 'Sports Courts & Ground',
+      subtitle: 'Basketball, Football & Outdoor Athletics',
+      imageUrl: '/assets/real-sports.jpg',
     },
   ];
 
   readonly schoolNotices: SchoolNotice[] = [
     {
       date: 'January 2026',
-      tag: 'Admissions',
+      department: 'Admissions',
       title: 'Application forms open for Nursery to Class IX and Class XI (2026–27).',
     },
     {
       date: 'Mon–Sat',
-      tag: 'Office Desk',
+      department: 'Office Desk',
       title: 'Campus admission desk open 8:30 AM to 4:00 PM at Irinjalakuda main block.',
     },
     {
       date: 'Transport',
-      tag: 'Bus Routes',
+      department: 'Bus Routes',
       title: 'Bus pass renewals active for Irinjalakuda, Chalakudy, Kodungallur & Thrissur.',
     },
     {
       date: 'Activities',
-      tag: 'Clubs',
-      title: 'Student registrations open for Science Exhibition, Robotics Club & Sports House Trials.',
-    },
-  ];
-
-  readonly campusCards: CampusCard[] = [
-    {
-      id: 'admissions',
-      category: 'Admissions',
-      title: 'Admissions 2026–27',
-      description:
-        'Applications open in January for Nursery to Class IX and Class XI. Submit birth certificate, TC (Class II+), report card, and passport photos at our Irinjalakuda campus office.',
-      meta: 'Nursery – Class IX & Class XI • Mon–Sat Office Desk',
-      icon: 'admissions',
-      keywords:
-        'admission apply registration january nursery kg class 1 9 11 birth certificate tc transfer certificate report card photo',
-    },
-    {
-      id: 'labs',
-      category: 'Facilities',
-      title: 'STEM & Smart Labs',
-      description:
-        'Interactive digital classrooms paired with dedicated Physics, Chemistry, and Biology laboratories plus two Computer & Robotics innovation labs.',
-      meta: 'Smart Classrooms • Science, Computer & Robotics Labs',
-      icon: 'labs',
-      keywords:
-        'stem science lab physics chemistry biology computer robotics innovation smart classroom technology',
-    },
-    {
-      id: 'sports',
-      category: 'Facilities',
-      title: 'Sports & Library',
-      description:
-        '12,000+ volume central library, full-size football ground, basketball court, indoor multi-purpose auditorium, and trained infirmary support.',
-      meta: '12,000+ Books • Football, Basketball & Auditorium',
-      icon: 'sports',
-      keywords:
-        'library books reading sports football basketball auditorium infirmary medical clinic playground',
-    },
-    {
-      id: 'transport',
-      category: 'Campus',
-      title: 'School Transport Network',
-      description:
-        '14 school buses operating across Irinjalakuda, Chalakudy, Kodungallur, Mala, and Thrissur town with trained attendants and GPS route tracking.',
-      meta: '14 Bus Routes Across Thrissur District',
-      icon: 'bus',
-      keywords:
-        'bus transport route chalakudy kodungallur mala irinjalakuda thrissur pickup drop fees',
-    },
-    {
-      id: 'curriculum',
-      category: 'Academics',
-      title: 'CBSE Curriculum & Streams',
-      description:
-        'Affiliation No. 930012 offering NCERT-aligned Foundation, Preparatory, Middle, Secondary, and Senior Secondary Science & Commerce streams.',
-      meta: 'CBSE Affiliation No: 930012 • Est. 2004',
-      icon: 'curriculum',
-      keywords:
-        'cbse syllabus ncert affiliation 930012 kindergarten primary secondary senior science commerce fee scholarship',
-    },
-    {
-      id: 'office',
-      category: 'Contact',
-      title: 'Office & Parent Helpdesk',
-      description:
-        'Visit our Koodalmanikyam Road campus office for fee enquiries, transfer certificates, bus passes, and parent appointments.',
-      meta: '+91 480 282 5678 • 8:30 AM – 4:00 PM (Mon–Sat)',
-      icon: 'office',
-      keywords:
-        'office desk phone contact email address koodalmanikyam road fee structure hours appointment',
+      department: 'Clubs & Sports',
+      title: 'Student registrations open for Science Exhibition, Robotics Club & Sports Trials.',
     },
   ];
 
   private readonly searchableEntries: SchoolSearchEntry[] = [
-    ...this.campusCards.map((card) => ({
-      id: card.id,
-      targetId: card.id,
-      category: card.category,
-      title: card.title,
-      summary: card.description,
-      keywords: card.keywords,
+    ...this.facilities.map((item) => ({
+      id: item.id,
+      targetId: item.id,
+      category: item.tabLabel,
+      title: item.title,
+      summary: item.description,
+      keywords: item.keywords,
     })),
     {
       id: 'timings',
@@ -1421,17 +774,17 @@ export class DemoSchoolComponent implements OnInit, OnDestroy {
       category: 'Notices',
       title: 'School Notice Board & Circulars',
       summary:
-        'Admissions 2026–27 forms, bus pass renewals, Science Exhibition, Robotics Club & Sports House Trials.',
+        'Admissions 2026–27 forms, bus pass renewals, Science Exhibition, Robotics Club & Sports Trials.',
       keywords: 'notice circular event announcement exhibition club sports',
     },
     {
       id: 'campus-life',
       targetId: 'campus-life',
-      category: 'Campus',
-      title: 'Life at ABC Campus Photo Gallery',
+      category: 'Gallery',
+      title: 'Life at ABC Public School Gallery',
       summary:
-        'View photos of the courtyard, smart classrooms, STEM robotics laboratories, library, and sports grounds.',
-      keywords: 'photo gallery images campus building courtyard playground',
+        'View photos of our reading hall, classrooms, science laboratory, and sports courts.',
+      keywords: 'photo gallery images campus classroom library lab playground',
     },
     {
       id: 'contact-footer',
@@ -1445,11 +798,15 @@ export class DemoSchoolComponent implements OnInit, OnDestroy {
   ];
 
   readonly activeSlide = signal(0);
-  readonly slideshowPaused = signal(false);
+  readonly activeFacilityIndex = signal(0);
   readonly failedVideos = signal<Record<string, boolean>>({});
   readonly searchQuery = signal('');
   readonly searchOpen = signal(false);
   readonly highlightedId = signal<string | null>(null);
+
+  readonly activeFacility = computed(
+    () => this.facilities[this.activeFacilityIndex()] ?? this.facilities[0]
+  );
 
   private highlightTimer: ReturnType<typeof setTimeout> | null = null;
   private slideshowTimer: ReturnType<typeof setInterval> | null = null;
@@ -1477,41 +834,15 @@ export class DemoSchoolComponent implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
-    this.startSlideshow();
-  }
-
-  private startSlideshow(): void {
-    this.stopSlideshow();
     this.slideshowTimer = setInterval(() => {
-      if (!this.slideshowPaused()) {
-        this.activeSlide.update((idx) => (idx + 1) % this.heroSlides.length);
-      }
+      this.activeSlide.update((idx) => (idx + 1) % this.heroSlides.length);
     }, 7500);
   }
 
-  private stopSlideshow(): void {
-    if (this.slideshowTimer) {
-      clearInterval(this.slideshowTimer);
-      this.slideshowTimer = null;
+  selectFacility(index: number): void {
+    if (index >= 0 && index < this.facilities.length) {
+      this.activeFacilityIndex.set(index);
     }
-  }
-
-  prevSlide(): void {
-    this.activeSlide.update(
-      (idx) => (idx - 1 + this.heroSlides.length) % this.heroSlides.length
-    );
-  }
-
-  nextSlide(): void {
-    this.activeSlide.update((idx) => (idx + 1) % this.heroSlides.length);
-  }
-
-  goToSlide(index: number): void {
-    this.activeSlide.set(index);
-  }
-
-  togglePause(): void {
-    this.slideshowPaused.update((paused) => !paused);
   }
 
   markVideoFailed(slideId: string): void {
@@ -1549,6 +880,10 @@ export class DemoSchoolComponent implements OnInit, OnDestroy {
 
   jumpToSection(targetId: string): void {
     this.searchOpen.set(false);
+    const matchedIdx = this.facilities.findIndex((f) => f.id === targetId);
+    if (matchedIdx !== -1) {
+      this.activeFacilityIndex.set(matchedIdx);
+    }
     const el = document.getElementById(targetId);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1571,7 +906,10 @@ export class DemoSchoolComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.stopSlideshow();
+    if (this.slideshowTimer) {
+      clearInterval(this.slideshowTimer);
+      this.slideshowTimer = null;
+    }
     if (this.highlightTimer) {
       clearTimeout(this.highlightTimer);
       this.highlightTimer = null;
