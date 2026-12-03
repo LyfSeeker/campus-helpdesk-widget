@@ -555,15 +555,15 @@ interface SchoolNotice {
     `
       /* Normal Website Search */
       .site-search { position: relative; width: 265px; flex-shrink: 0; }
-      .search-bar { display: flex; align-items: center; gap: 8px; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 999px; padding: 6px 12px; }
-      .search-bar:focus-within { background: #fff; border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14); }
+      .search-bar { display: flex; align-items: center; gap: 8px; background: #e6edf8; border: 1px solid #cbd7ea; border-radius: 999px; padding: 6px 12px; }
+      .search-bar:focus-within { background: #f6f9fe; border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14); }
       .search-icon { width: 15px; height: 15px; color: #64748b; flex-shrink: 0; }
       .search-input { border: 0; background: transparent; outline: none; width: 100%; font-size: 13.25px; color: #0f172a; font-family: inherit; }
       .search-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
-      .search-clear { border: 0; background: #e5e7eb; color: #334155; width: 18px; height: 18px; border-radius: 50%; font-size: 13px; cursor: pointer; display: grid; place-items: center; padding: 0; }
-      .search-dropdown { position: absolute; top: calc(100% + 8px); right: 0; width: min(360px, 90vw); background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 18px 38px rgba(15, 23, 42, 0.16); overflow: hidden; z-index: 40; }
-      .dropdown-meta { padding: 8px 14px; font-size: 11px; font-weight: 700; color: #64748b; background: #f8fafc; border-bottom: 1px solid #e2e8f0; text-transform: uppercase; }
-      .search-item { width: 100%; text-align: left; border: 0; border-bottom: 1px solid #f1f5f9; background: #fff; padding: 11px 14px; cursor: pointer; display: block; font-family: inherit; }
+      .search-clear { border: 0; background: #d5e0f0; color: #334155; width: 18px; height: 18px; border-radius: 50%; font-size: 13px; cursor: pointer; display: grid; place-items: center; padding: 0; }
+      .search-dropdown { position: absolute; top: calc(100% + 8px); right: 0; width: min(360px, 90vw); background: #f6f9fe; border: 1px solid #d4dfef; border-radius: 12px; box-shadow: 0 18px 38px rgba(11, 29, 69, 0.18); overflow: hidden; z-index: 40; }
+      .dropdown-meta { padding: 8px 14px; font-size: 11px; font-weight: 700; color: #475569; background: #e8eff9; border-bottom: 1px solid #d4dfef; text-transform: uppercase; }
+      .search-item { width: 100%; text-align: left; border: 0; border-bottom: 1px solid #e5ecf6; background: #f6f9fe; padding: 11px 14px; cursor: pointer; display: block; font-family: inherit; }
       .search-item:hover { background: #eff6ff; }
       .item-cat { display: block; font-size: 10.5px; font-weight: 700; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px; }
       .item-title { font-size: 13.5px; font-weight: 600; color: #0f172a; }
@@ -597,8 +597,8 @@ interface SchoolNotice {
       .stat-item span { font-size: 12px; color: #cbd5e1; }
       .stat-divider { width: 1px; height: 28px; background: rgba(255, 255, 255, 0.25); }
 
-      .hero-card { animation: fadeUpIn 0.85s ease 0.12s both; background: rgba(255, 255, 255, 0.96); color: #0f172a; border-top: 4px solid #f59e0b; border-radius: 14px; padding: 24px; box-shadow: 0 20px 44px rgba(8, 18, 42, 0.34); }
-      .hero-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0; }
+      .hero-card { animation: fadeUpIn 0.85s ease 0.12s both; background: rgba(244, 248, 253, 0.96); color: #0f172a; border-top: 4px solid #f59e0b; border-radius: 14px; padding: 24px; box-shadow: 0 20px 44px rgba(8, 18, 42, 0.34); }
+      .hero-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #d6e1f0; }
       .mini-crest { width: 40px; height: 40px; }
       .hero-card-head h3 { margin: 0; font-size: 16.5px; color: #0b1d45; }
       .hero-card-head span { font-size: 12.25px; color: #64748b; }
@@ -608,36 +608,36 @@ interface SchoolNotice {
       .snapshot-row dd { margin: 0; color: #475569; }
 
       /* Count-Up Numbers Strip */
-      .numbers-band { background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%); border-bottom: 1px solid #e5e7eb; padding: 44px 0; }
+      .numbers-band { background: linear-gradient(180deg, #edf2fa 0%, #e7eef8 100%); border-bottom: 1px solid #d4dfef; padding: 44px 0; }
       .numbers-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; text-align: center; }
-      .number-col { padding: 8px 12px; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; align-items: center; }
+      .number-col { padding: 8px 12px; border-right: 1px solid #cedaec; display: flex; flex-direction: column; align-items: center; }
       .number-col:last-child { border-right: 0; }
       .number-value { font-size: 38px; font-weight: 800; letter-spacing: -0.03em; color: #0b1d45; font-variant-numeric: tabular-nums; line-height: 1.1; }
       .number-rule { width: 32px; height: 3px; background: #eab308; margin: 9px 0 7px; border-radius: 2px; }
       .number-label { font-size: 13px; font-weight: 500; color: #475569; }
 
       /* Interactive Heart Section */
-      .heart-section { background: #f8f7f3; padding: 74px 0; }
+      .heart-section { background: #f4f7fc; padding: 74px 0; }
       .heart-grid { display: grid; grid-template-columns: 0.94fr 1.06fr; gap: 50px; align-items: center; }
       .heart-heading { margin: 0 0 28px; font-size: 37px; line-height: 1.15; letter-spacing: -0.02em; }
       .heart-heading span { display: block; font-weight: 400; color: #334155; }
       .heart-heading strong { display: block; font-weight: 800; color: #0b1d45; }
       .pillar-list { display: flex; flex-direction: column; gap: 12px; }
-      .pillar-btn { width: 100%; border: 0; background: transparent; padding: 10px 14px 10px 0; border-radius: 6px; text-align: left; display: flex; align-items: stretch; gap: 16px; cursor: pointer; font-family: inherit; transition: background-color 0.2s, box-shadow 0.2s; }
-      .pillar-btn.pillar-active { background: #ffffff; box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06); }
+      .pillar-btn { width: 100%; border: 1px solid transparent; background: transparent; padding: 10px 14px 10px 0; border-radius: 6px; text-align: left; display: flex; align-items: stretch; gap: 16px; cursor: pointer; font-family: inherit; transition: background-color 0.2s, box-shadow 0.2s, border-color 0.2s; }
+      .pillar-btn.pillar-active { background: #fafcff; border-color: #d6e1f0; box-shadow: 0 8px 22px rgba(11, 29, 69, 0.06); }
       .pillar-bar { width: 5px; border-radius: 3px; flex-shrink: 0; opacity: 0.72; transition: opacity 0.2s, transform 0.2s; }
       .pillar-btn.pillar-active .pillar-bar, .pillar-btn:hover .pillar-bar { opacity: 1; transform: scaleY(1.04); }
       .pillar-num { font-size: 21px; font-weight: 300; color: #475569; line-height: 1; margin-bottom: 4px; }
       .pillar-title { font-size: 16.5px; font-weight: 700; color: #1e293b; }
       .pillar-desc { margin: 7px 0 0; font-size: 13.75px; line-height: 1.6; color: #475569; animation: fadeUpIn 0.3s ease; }
 
-      .heart-photo-frame { position: relative; height: 435px; overflow: hidden; border-radius: 8px; background: #e2e8f0; box-shadow: 0 20px 44px rgba(15, 23, 42, 0.12); }
+      .heart-photo-frame { position: relative; height: 435px; overflow: hidden; border-radius: 8px; background: #dbe4f2; box-shadow: 0 20px 44px rgba(11, 29, 69, 0.14); }
       .heart-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.03); transition: opacity 0.55s ease, transform 0.85s ease; }
       .heart-photo.photo-active { opacity: 1; transform: scale(1); }
       .heart-photo-caption { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 18px 22px; background: linear-gradient(transparent, rgba(11, 29, 69, 0.86)); color: #fff; font-size: 13.5px; font-weight: 600; }
 
       /* 4-Color Spectrum Academics Section */
-      .academics-section { background: #fff; padding: 74px 0; }
+      .academics-section { background: linear-gradient(180deg, #edf2fa 0%, #f5f8fd 100%); padding: 74px 0; }
       .academics-head { margin-bottom: 24px; }
       .academics-kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #475569; margin-bottom: 8px; }
       .academics-title { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; color: #111827; }
