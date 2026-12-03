@@ -63,7 +63,7 @@ interface TextSegment {
                 </div>
               }
 
-              @for (line of splitLines(msg.content); track $index) {
+              @for (line of splitLines(msg.content); track $index; let lastLine = $last) {
                 @if (line.trim() === '') {
                   <div class="gj-line-gap"></div>
                 } @else if (isBulletLine(line)) {
@@ -82,6 +82,9 @@ interface TextSegment {
                           {{ seg.value }}
                         }
                       }
+                      @if (msg.isStreaming && lastLine) {
+                        <span class="gj-stream-cursor" aria-hidden="true"></span>
+                      }
                     </span>
                   </div>
                 } @else {
@@ -97,6 +100,9 @@ interface TextSegment {
                       } @else {
                         {{ seg.value }}
                       }
+                    }
+                    @if (msg.isStreaming && lastLine) {
+                      <span class="gj-stream-cursor" aria-hidden="true"></span>
                     }
                   </p>
                 }
@@ -421,6 +427,27 @@ interface TextSegment {
           opacity: 1;
         }
       }
+
+      .gj-stream-cursor {
+        display: inline-block;
+        width: 2px;
+        height: 14px;
+        margin-left: 2px;
+        vertical-align: -2px;
+        border-radius: 1px;
+        background: var(--gj-primary, #1b4bb8);
+        animation: gjStreamBlink 0.75s step-end infinite;
+      }
+
+      @keyframes gjStreamBlink {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0;
+        }
+      }
     `,
   ],
 })
@@ -433,14 +460,19 @@ export class ChatMessagesComponent implements AfterViewChecked {
 
   @ViewChild('scrollContainer') private scrollContainer?: ElementRef<HTMLDivElement>;
   private lastMessageCount = 0;
+  private lastTailLength = 0;
   private lastLoadingState = false;
 
   ngAfterViewChecked(): void {
+    const tail = this.messages[this.messages.length - 1];
+    const tailLen = tail ? tail.content.length : 0;
     if (
       this.messages.length !== this.lastMessageCount ||
+      tailLen !== this.lastTailLength ||
       this.isLoading !== this.lastLoadingState
     ) {
       this.lastMessageCount = this.messages.length;
+      this.lastTailLength = tailLen;
       this.lastLoadingState = this.isLoading;
       this.scrollToBottom();
     }

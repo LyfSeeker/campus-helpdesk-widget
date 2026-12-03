@@ -56,6 +56,8 @@
     messages: [],
     pendingFiles: [],
     fileWarning: '',
+    streamTimer: null,
+    finalizeStream: null,
     config: {
       school_code: schoolCode,
       school_name: 'ABC Public School',
@@ -162,6 +164,8 @@
       '.gj-tdot:nth-child(2) { animation-delay: .16s; }',
       '.gj-tdot:nth-child(3) { animation-delay: .32s; }',
       '@keyframes gjTd { 0%,75%,100% { transform: translateY(0) scale(.9); opacity: .4; } 38% { transform: translateY(-4px) scale(1.08); opacity: 1; } }',
+      '.gj-stream-cursor { display: inline-block; width: 2px; height: 14px; margin-left: 2px; vertical-align: -2px; border-radius: 1px; background: var(--gj-primary, #1B4BB8); animation: gjBlink .75s step-end infinite; }',
+      '@keyframes gjBlink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }',
       '.gj-pfiles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }',
       '.gj-fchip { display: inline-flex; align-items: center; gap: 6px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 8px; }',
       '.gj-fname { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
@@ -482,8 +486,9 @@
       }
     }
 
-    function appendFormattedText(container, text) {
+    function appendFormattedText(container, text, showCursor) {
       var lines = String(text).split(/\r?\n/);
+      var lastTarget = null;
       lines.forEach(function (line) {
         var trimmed = line.trim();
         if (trimmed === '') {
@@ -503,12 +508,20 @@
           row.appendChild(dot);
           row.appendChild(body);
           container.appendChild(row);
+          lastTarget = body;
         } else {
           var p = document.createElement('p');
           appendInlineSegments(p, line);
           container.appendChild(p);
+          lastTarget = p;
         }
       });
+      if (showCursor && lastTarget) {
+        var cur = document.createElement('span');
+        cur.className = 'gj-stream-cursor';
+        cur.setAttribute('aria-hidden', 'true');
+        lastTarget.appendChild(cur);
+      }
     }
 
     function createBotAvatar() {
@@ -546,6 +559,9 @@
         }
         var bubble = document.createElement('div');
         bubble.className = 'gj-bubble ' + (m.isError ? 'err' : m.role === 'user' ? 'user' : 'ai');
+        if (m.isStreaming) {
+          bubble.setAttribute('data-stream-bubble', '1');
+        }
 
         if (m.attachments && m.attachments.length) {
           var ufiles = document.createElement('div');
@@ -559,7 +575,7 @@
           bubble.appendChild(ufiles);
         }
 
-        appendFormattedText(bubble, m.content);
+        appendFormattedText(bubble, m.content, Boolean(m.isStreaming));
 
         if (m.sources && m.sources.length) {
           var srcs = document.createElement('div');
@@ -626,12 +642,84 @@
       }
     }
 
+    function stopStreamTimer() {
+      if (state.streamTimer) {
+        clearInterval(state.streamTimer);
+        state.streamTimer = null;
+      }
+    }
+
+    function flushActiveStream() {
+      if (typeof state.finalizeStream === 'function') {
+        var fn = state.finalizeStream;
+        state.finalizeStream = null;
+        fn();
+      } else {
+        stopStreamTimer();
+      }
+    }
+
+    function streamAssistantReply(fullText, sources) {
+      flushActiveStream();
+      var text = String(fullText || '');
+      var tokens = text.match(/\S+\s*/g) || [text];
+      if (tokens.length <= 2) {
+        state.messages.push({
+          role: 'assistant',
+          content: text,
+          sources: sources || [],
+        });
+        renderMessages();
+        return;
+      }
+
+      var step = Math.max(1, Math.ceil(tokens.length / 42));
+      var cursor = Math.min(tokens.length, step);
+      var msg = {
+        role: 'assistant',
+        content: tokens.slice(0, cursor).join(''),
+        sources: [],
+        isStreaming: true,
+      };
+      state.messages.push(msg);
+      renderMessages();
+
+      var activeBubble = scrollArea.querySelector('[data-stream-bubble="1"]');
+      var finish = function () {
+        stopStreamTimer();
+        state.finalizeStream = null;
+        msg.content = text;
+        msg.sources = sources || [];
+        msg.isStreaming = false;
+        renderMessages();
+      };
+      state.finalizeStream = finish;
+
+      state.streamTimer = setInterval(function () {
+        cursor = Math.min(tokens.length, cursor + step);
+        if (cursor >= tokens.length) {
+          finish();
+          return;
+        }
+        msg.content = tokens.slice(0, cursor).join('');
+        if (activeBubble) {
+          activeBubble.innerHTML = '';
+          appendFormattedText(activeBubble, msg.content, true);
+          scrollArea.scrollTop = scrollArea.scrollHeight;
+        } else {
+          renderMessages();
+        }
+      }, 22);
+    }
+
     function sendQuery(text, files, skipUserAppend) {
       var trimmed = String(text || '').trim();
       var attached = Array.isArray(files) ? files : [];
       if ((!trimmed && attached.length === 0) || state.isLoading) {
         return;
       }
+
+      flushActiveStream();
 
       var history = state.messages
         .filter(function (m) { return !m.isError; })
@@ -671,6 +759,7 @@
         });
       }
 
+      var streamedOk = false;
       reqPromise
         .then(function (r) { return r.json(); })
         .then(function (json) {
@@ -678,11 +767,10 @@
             throw new Error((json && json.error && json.error.message) || 'Request failed');
           }
           state.sessionId = json.data.session_id || state.sessionId;
-          state.messages.push({
-            role: 'assistant',
-            content: json.data.reply,
-            sources: json.data.sources || [],
-          });
+          state.isLoading = false;
+          updateInputState();
+          streamAssistantReply(json.data.reply, json.data.sources || []);
+          streamedOk = true;
         })
         .catch(function (err) {
           state.messages.push({
@@ -693,9 +781,11 @@
           });
         })
         .finally(function () {
-          state.isLoading = false;
-          updateInputState();
-          renderMessages();
+          if (!streamedOk) {
+            state.isLoading = false;
+            updateInputState();
+            renderMessages();
+          }
         });
     }
 
@@ -739,6 +829,8 @@
     closeBtn.addEventListener('click', function () { setOpen(false); });
     backdrop.addEventListener('click', function () { setOpen(false); });
     resetBtn.addEventListener('click', function () {
+      stopStreamTimer();
+      state.finalizeStream = null;
       state.messages = [];
       state.sessionId = 'sess_' + Math.random().toString(36).slice(2, 12);
       renderMessages();

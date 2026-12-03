@@ -23,6 +23,7 @@ export interface ChatMessage {
   sources?: string[];
   timestamp: Date;
   isError?: boolean;
+  isStreaming?: boolean;
   retryPayload?: ChatSubmitPayload;
 }
 

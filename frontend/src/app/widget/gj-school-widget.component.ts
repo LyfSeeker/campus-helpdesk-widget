@@ -1,6 +1,7 @@
 import {
   Component,
   Input,
+  OnDestroy,
   OnInit,
   ViewEncapsulation,
   inject,
@@ -70,7 +71,7 @@ import { ChatSidebarComponent } from './components/chat-sidebar.component';
     `,
   ],
 })
-export class GjSchoolWidgetComponent implements OnInit {
+export class GjSchoolWidgetComponent implements OnInit, OnDestroy {
   private readonly widgetService = inject(ChatWidgetService);
 
   @Input() schoolCode = 'SCHOOL_001';
@@ -84,6 +85,8 @@ export class GjSchoolWidgetComponent implements OnInit {
   );
 
   private sessionId = this.generateSessionId();
+  private streamTimer: ReturnType<typeof setInterval> | null = null;
+  private finalizeStreamFn: (() => void) | null = null;
 
   ngOnInit(): void {
     this.widgetService.setApiBaseUrl(this.apiUrl);
@@ -106,6 +109,8 @@ export class GjSchoolWidgetComponent implements OnInit {
   }
 
   resetConversation(): void {
+    this.stopStreamTimer();
+    this.finalizeStreamFn = null;
     this.messages.set([]);
     this.sessionId = this.generateSessionId();
   }
@@ -116,6 +121,8 @@ export class GjSchoolWidgetComponent implements OnInit {
     if ((!trimmed && files.length === 0) || this.isLoading()) {
       return;
     }
+
+    this.flushActiveStream();
 
     const history = this.messages()
       .filter((m) => !m.isError)
@@ -138,6 +145,7 @@ export class GjSchoolWidgetComponent implements OnInit {
     if (this.isLoading()) {
       return;
     }
+    this.flushActiveStream();
     this.messages.update((prev) => prev.filter((m) => !m.isError));
     const history = this.messages()
       .filter((m) => !m.isError)
@@ -163,15 +171,8 @@ export class GjSchoolWidgetComponent implements OnInit {
       .subscribe({
         next: (res) => {
           this.sessionId = res.session_id || this.sessionId;
-          const aiMsg: ChatMessage = {
-            id: this.generateMessageId(),
-            role: 'assistant',
-            content: res.reply,
-            sources: res.sources,
-            timestamp: new Date(),
-          };
-          this.messages.update((prev) => [...prev, aiMsg]);
           this.isLoading.set(false);
+          this.streamAssistantMessage(res.reply, res.sources || []);
         },
         error: (err) => {
           const errMsg: ChatMessage = {
@@ -188,6 +189,90 @@ export class GjSchoolWidgetComponent implements OnInit {
           this.isLoading.set(false);
         },
       });
+  }
+
+  private streamAssistantMessage(fullText: string, sources: string[]): void {
+    this.flushActiveStream();
+
+    const text = fullText || '';
+    const tokens = text.match(/\S+\s*/g) ?? [text];
+    if (tokens.length <= 2) {
+      this.messages.update((prev) => [
+        ...prev,
+        {
+          id: this.generateMessageId(),
+          role: 'assistant',
+          content: text,
+          sources,
+          timestamp: new Date(),
+        },
+      ]);
+      return;
+    }
+
+    const msgId = this.generateMessageId();
+    const initialStep = Math.max(1, Math.ceil(tokens.length / 42));
+    let cursor = Math.min(tokens.length, initialStep);
+
+    this.messages.update((prev) => [
+      ...prev,
+      {
+        id: msgId,
+        role: 'assistant',
+        content: tokens.slice(0, cursor).join(''),
+        sources: [],
+        timestamp: new Date(),
+        isStreaming: true,
+      },
+    ]);
+
+    const finish = () => {
+      this.stopStreamTimer();
+      this.finalizeStreamFn = null;
+      this.messages.update((prev) =>
+        prev.map((m) =>
+          m.id === msgId
+            ? { ...m, content: text, sources, isStreaming: false }
+            : m
+        )
+      );
+    };
+
+    this.finalizeStreamFn = finish;
+
+    this.streamTimer = setInterval(() => {
+      cursor = Math.min(tokens.length, cursor + initialStep);
+      if (cursor >= tokens.length) {
+        finish();
+        return;
+      }
+      const nextText = tokens.slice(0, cursor).join('');
+      this.messages.update((prev) =>
+        prev.map((m) => (m.id === msgId ? { ...m, content: nextText } : m))
+      );
+    }, 22);
+  }
+
+  private flushActiveStream(): void {
+    if (this.finalizeStreamFn) {
+      const fn = this.finalizeStreamFn;
+      this.finalizeStreamFn = null;
+      fn();
+    } else {
+      this.stopStreamTimer();
+    }
+  }
+
+  private stopStreamTimer(): void {
+    if (this.streamTimer) {
+      clearInterval(this.streamTimer);
+      this.streamTimer = null;
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.stopStreamTimer();
+    this.finalizeStreamFn = null;
   }
 
   private generateSessionId(): string {
