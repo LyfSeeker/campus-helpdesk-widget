@@ -207,10 +207,7 @@ interface SchoolNotice {
 
         <div class="container hero-grid">
           <div class="hero-copy">
-            <div class="hero-kicker">
-              <span class="kicker-rule"></span>
-              <span>CBSE Affiliated • Koodalmanikyam Road, Irinjalakuda</span>
-            </div>
+            <div class="hero-kicker">CBSE Affiliated</div>
             <h1>Empowering Young Minds in the Heart of Irinjalakuda</h1>
             <p class="hero-desc">
               From Kindergarten through Class XII, ABC Public School pairs strong CBSE academics
@@ -581,8 +578,7 @@ interface SchoolNotice {
       .hero-scrim { position: absolute; inset: 0; background: linear-gradient(105deg, rgba(10, 24, 58, 0.9) 0%, rgba(14, 34, 78, 0.72) 55%, rgba(10, 24, 58, 0.54) 100%); }
       .hero-grid { position: relative; z-index: 2; display: grid; grid-template-columns: 1.2fr 0.92fr; gap: 36px; align-items: center; }
       .hero-copy { animation: fadeUpIn 0.7s ease both; }
-      .hero-kicker { display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #fcd34d; margin-bottom: 14px; }
-      .kicker-rule { width: 28px; height: 2px; background: #f59e0b; display: inline-block; }
+      .hero-kicker { font-size: 12.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #fcd34d; margin-bottom: 14px; }
       .hero h1 { margin: 0 0 14px; font-size: 38px; letter-spacing: -0.025em; line-height: 1.14; color: #fff; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.25); }
       .hero-desc { margin: 0 0 24px; font-size: 15.5px; line-height: 1.65; color: #e2e8f0; }
       .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
