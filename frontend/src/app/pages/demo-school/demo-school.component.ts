@@ -28,6 +28,7 @@ interface HeartPillar {
   num: string;
   color: string;
   title: string;
+  caption: string;
   description: string;
   imageUrl: string;
 }
@@ -77,7 +78,7 @@ interface SchoolNotice {
       <div class="top-strip">
         <div class="container top-strip-inner">
           <div class="strip-left">
-            <span class="strip-accent">Admissions Open 2026–27</span>
+            <span class="strip-accent">Admissions Open 2026-27</span>
             <span>CBSE Affiliation No: 930012 • Irinjalakuda, Thrissur, Kerala</span>
           </div>
           <div class="strip-right">
@@ -212,9 +213,8 @@ interface SchoolNotice {
             </div>
             <h1>Empowering Young Minds in the Heart of Irinjalakuda</h1>
             <p class="hero-desc">
-              ABC Public School offers holistic CBSE education from Kindergarten to Senior Secondary
-              on Koodalmanikyam Road, combining modern laboratories, strong academic values, and
-              vibrant campus life.
+              From Kindergarten through Class XII, ABC Public School pairs strong CBSE academics
+              with active science laboratories, outdoor sports, and caring faculty mentorship.
             </p>
 
             <div class="hero-actions">
@@ -224,7 +224,7 @@ interface SchoolNotice {
 
             <div class="hero-stats">
               <div class="stat-item">
-                <strong>KG – XII</strong>
+                <strong>KG to XII</strong>
                 <span>CBSE Curriculum</span>
               </div>
               <div class="stat-divider" aria-hidden="true"></div>
@@ -256,11 +256,11 @@ interface SchoolNotice {
             <dl class="snapshot-list">
               <div class="snapshot-row">
                 <dt>School Timings</dt>
-                <dd>8:45 AM – 3:15 PM (Mon–Fri)</dd>
+                <dd>8:45 AM to 3:15 PM (Mon to Fri)</dd>
               </div>
               <div class="snapshot-row">
                 <dt>Kindergarten</dt>
-                <dd>9:00 AM – 12:45 PM</dd>
+                <dd>9:00 AM to 12:45 PM (Mon to Fri)</dd>
               </div>
               <div class="snapshot-row">
                 <dt>Bus Routes</dt>
@@ -268,7 +268,7 @@ interface SchoolNotice {
               </div>
               <div class="snapshot-row">
                 <dt>Office Hours</dt>
-                <dd>8:30 AM – 4:00 PM (Mon–Sat)</dd>
+                <dd>8:30 AM to 4:00 PM (Mon to Sat)</dd>
               </div>
             </dl>
           </aside>
@@ -279,12 +279,12 @@ interface SchoolNotice {
       <div class="campus-ticker" aria-hidden="true">
         <div class="ticker-track">
           <span>CBSE Affiliation 930012</span><span class="ticker-sep">★</span>
-          <span>Admissions Open 2026–27 (Nursery – Class IX &amp; XI)</span><span class="ticker-sep">★</span>
+          <span>Admissions Open 2026-27 (Nursery to Class IX &amp; XI)</span><span class="ticker-sep">★</span>
           <span>14 School Bus Routes Across Thrissur District</span><span class="ticker-sep">★</span>
           <span>12,000+ Volume Library &amp; Reading Hall</span><span class="ticker-sep">★</span>
           <span>Physics, Chemistry, Biology &amp; Robotics Labs</span><span class="ticker-sep">★</span>
           <span>CBSE Affiliation 930012</span><span class="ticker-sep">★</span>
-          <span>Admissions Open 2026–27 (Nursery – Class IX &amp; XI)</span><span class="ticker-sep">★</span>
+          <span>Admissions Open 2026-27 (Nursery to Class IX &amp; XI)</span><span class="ticker-sep">★</span>
           <span>14 School Bus Routes Across Thrissur District</span><span class="ticker-sep">★</span>
           <span>12,000+ Volume Library &amp; Reading Hall</span><span class="ticker-sep">★</span>
           <span>Physics, Chemistry, Biology &amp; Robotics Labs</span><span class="ticker-sep">★</span>
@@ -303,19 +303,20 @@ interface SchoolNotice {
               <div class="number-value">
                 {{ statCounts()[stat.id].toLocaleString('en-IN') }}{{ stat.suffix }}
               </div>
+              <span class="number-rule"></span>
               <div class="number-label">{{ stat.label }}</div>
             </div>
           }
         </div>
       </section>
 
-      <!-- Section 2: "A School with a BIG Heart" Style Interactive Pillars -->
+      <!-- Section 2: Interactive School Values & Philosophy -->
       <section #revealEl data-reveal="heart" id="heart" class="heart-section">
         <div class="container heart-grid">
           <div class="reveal-item" [class.is-visible]="visibleSections()['heart']">
             <h2 class="heart-heading">
-              <span>Holistic Education</span>
-              <strong>with a BIG Heart</strong>
+              <span>A Close-Knit Campus</span>
+              <strong>Built on Real Care</strong>
             </h2>
 
             <div class="pillar-list">
@@ -351,22 +352,24 @@ interface SchoolNotice {
                 [class.photo-active]="activePillar() === i"
               />
             }
+            <div class="heart-photo-caption">
+              {{ heartPillars[activePillar()].caption }}
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- Section 3: Holistic Learning & Academics (4-Color Bar + Clean 4 Columns) -->
+      <!-- Section 3: Academics & Learning Stages (4-Color Spectrum Divider) -->
       <section #revealEl data-reveal="academics" id="facilities" class="academics-section">
         <div class="container">
           <div
             class="academics-head reveal-item"
             [class.is-visible]="visibleSections()['academics']"
           >
-            <div class="academics-kicker">HOLISTIC LEARNING</div>
-            <h2 class="academics-title">Nurturing Independent &amp; Future-Ready Thinkers</h2>
+            <div class="academics-kicker">ACADEMICS &amp; FACILITIES</div>
+            <h2 class="academics-title">Four Stages of Growing Up at ABC Public School</h2>
           </div>
 
-          <!-- Signature 4-Color Spectrum Divider -->
           <div
             class="spectrum-bar reveal-item delay-1"
             [class.is-visible]="visibleSections()['academics']"
@@ -392,7 +395,7 @@ interface SchoolNotice {
                 <div class="wing-links">
                   @for (lnk of wing.links; track lnk.label) {
                     <a (click)="scrollToTarget(lnk.targetId)" href="javascript:void(0)">
-                      {{ lnk.label }} <span>↗</span>
+                      {{ lnk.label }} <span class="arrow-ico">↗</span>
                     </a>
                   }
                 </div>
@@ -470,7 +473,7 @@ interface SchoolNotice {
                 <h3>Parent Office &amp; Bus Network</h3>
                 <p id="transport" [class.section-highlight]="highlightedId() === 'transport'">
                   14 buses serve Irinjalakuda, Chalakudy, Kodungallur, Mala &amp; Thrissur town.
-                  Campus desk is open Mon–Sat, 8:30 AM – 4:00 PM at +91 480 282 5678.
+                  Campus desk is open Mon to Sat, 8:30 AM to 4:00 PM at +91 480 282 5678.
                 </p>
               </aside>
             </div>
@@ -478,20 +481,68 @@ interface SchoolNotice {
         </div>
       </section>
 
-      <!-- Footer -->
+      <!-- Rich Multi-Column School Footer -->
       <footer
         id="contact"
         class="site-footer"
         [class.footer-highlight]="highlightedId() === 'contact'"
       >
-        <div class="container footer-inner">
-          <div>
-            <strong>ABC Public School</strong> — Koodalmanikyam Road, Irinjalakuda, Thrissur,
-            Kerala 680121
-            <span class="footer-contact"> • +91 480 282 5678 • info&#64;abcpublicschool.edu.in</span>
+        <div class="container footer-grid">
+          <div class="footer-col">
+            <div class="footer-brand-row">
+              <img src="/assets/abc-school-logo.svg" alt="ABC Public School" class="footer-crest" />
+              <div>
+                <div class="footer-brand-title">ABC Public School</div>
+                <div class="footer-brand-sub">CBSE Affiliation No. 930012 • Est. 2004</div>
+              </div>
+            </div>
+            <p class="footer-about">
+              An English-medium CBSE senior secondary institution on Koodalmanikyam Road,
+              Irinjalakuda. Dedicated to balanced academics, science discovery, athletics, and
+              attentive student mentorship from Nursery to Class XII.
+            </p>
+            <div class="footer-code">
+              Classes: Nursery to Class XII (Science &amp; Commerce Streams)
+            </div>
           </div>
-          <div>
-            Demo Host Website for <strong>GJ School AI Assistant</strong> (GJ Infotech)
+
+          <div class="footer-col">
+            <h4>Quick Navigation</h4>
+            <ul class="footer-list">
+              <li><a href="#about">School Overview</a></li>
+              <li><a href="#heart">Our Approach</a></li>
+              <li><a href="#admissions">Admissions 2026-27</a></li>
+              <li><a href="#labs">Science &amp; Computer Labs</a></li>
+              <li><a href="#campus-life">Campus Life &amp; Gallery</a></li>
+              <li><a href="#notices">School Notice Board</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h4>Timings &amp; Transport</h4>
+            <ul class="footer-list">
+              <li><strong>Classes I to XII:</strong> 8:45 AM to 3:15 PM (Mon to Fri)</li>
+              <li><strong>Kindergarten:</strong> 9:00 AM to 12:45 PM (Mon to Fri)</li>
+              <li><strong>Campus Office:</strong> 8:30 AM to 4:00 PM (Mon to Sat)</li>
+              <li><strong>School Buses:</strong> 14 routes across Irinjalakuda, Chalakudy, Kodungallur, Mala &amp; Thrissur</li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h4>Visit &amp; Contact Desk</h4>
+            <ul class="footer-list">
+              <li><strong>Address:</strong> Koodalmanikyam Road, Irinjalakuda, Thrissur, Kerala 680121</li>
+              <li><strong>Phone:</strong> +91 480 282 5678</li>
+              <li><strong>Email:</strong> info&#64;abcpublicschool.edu.in</li>
+              <li><strong>Required Docs:</strong> Birth certificate, TC (Class II+), report card &amp; 4 photos</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <div class="container footer-bottom-inner">
+            <span>© 2026 ABC Public School, Irinjalakuda, Thrissur, Kerala. All rights reserved.</span>
+            <span>School Assistant Chatbot Demo Host</span>
           </div>
         </div>
       </footer>
@@ -556,38 +607,40 @@ interface SchoolNotice {
       .snapshot-row dt { font-weight: 600; color: #0b1d45; }
       .snapshot-row dd { margin: 0; color: #475569; }
 
-      /* Count-Up School Numbers Strip */
-      .numbers-band { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 42px 0; }
+      /* Count-Up Numbers Strip */
+      .numbers-band { background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%); border-bottom: 1px solid #e5e7eb; padding: 44px 0; }
       .numbers-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; text-align: center; }
-      .number-col { padding: 8px 12px; border-right: 1px solid #e5e7eb; }
+      .number-col { padding: 8px 12px; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; align-items: center; }
       .number-col:last-child { border-right: 0; }
       .number-value { font-size: 38px; font-weight: 800; letter-spacing: -0.03em; color: #0b1d45; font-variant-numeric: tabular-nums; line-height: 1.1; }
-      .number-label { margin-top: 6px; font-size: 13px; font-weight: 500; color: #475569; }
+      .number-rule { width: 32px; height: 3px; background: #eab308; margin: 9px 0 7px; border-radius: 2px; }
+      .number-label { font-size: 13px; font-weight: 500; color: #475569; }
 
-      /* Bis-Style Heart Section */
-      .heart-section { background: #f8f8f6; padding: 72px 0; }
-      .heart-grid { display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 52px; align-items: center; }
-      .heart-heading { margin: 0 0 30px; font-size: 38px; line-height: 1.14; color: #1e293b; letter-spacing: -0.02em; }
+      /* Interactive Heart Section */
+      .heart-section { background: #f8f7f3; padding: 74px 0; }
+      .heart-grid { display: grid; grid-template-columns: 0.94fr 1.06fr; gap: 50px; align-items: center; }
+      .heart-heading { margin: 0 0 28px; font-size: 37px; line-height: 1.15; letter-spacing: -0.02em; }
       .heart-heading span { display: block; font-weight: 400; color: #334155; }
       .heart-heading strong { display: block; font-weight: 800; color: #0b1d45; }
-      .pillar-list { display: flex; flex-direction: column; gap: 20px; }
-      .pillar-btn { width: 100%; border: 0; background: transparent; padding: 4px 0; text-align: left; display: flex; align-items: stretch; gap: 18px; cursor: pointer; font-family: inherit; }
+      .pillar-list { display: flex; flex-direction: column; gap: 12px; }
+      .pillar-btn { width: 100%; border: 0; background: transparent; padding: 10px 14px 10px 0; border-radius: 6px; text-align: left; display: flex; align-items: stretch; gap: 16px; cursor: pointer; font-family: inherit; transition: background-color 0.2s, box-shadow 0.2s; }
+      .pillar-btn.pillar-active { background: #ffffff; box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06); }
       .pillar-bar { width: 5px; border-radius: 3px; flex-shrink: 0; opacity: 0.72; transition: opacity 0.2s, transform 0.2s; }
       .pillar-btn.pillar-active .pillar-bar, .pillar-btn:hover .pillar-bar { opacity: 1; transform: scaleY(1.04); }
-      .pillar-num { font-size: 22px; font-weight: 300; color: #475569; line-height: 1; margin-bottom: 4px; }
-      .pillar-title { font-size: 17px; font-weight: 700; color: #1e293b; }
-      .pillar-desc { margin: 8px 0 0; font-size: 14px; line-height: 1.6; color: #475569; animation: fadeUpIn 0.32s ease; }
+      .pillar-num { font-size: 21px; font-weight: 300; color: #475569; line-height: 1; margin-bottom: 4px; }
+      .pillar-title { font-size: 16.5px; font-weight: 700; color: #1e293b; }
+      .pillar-desc { margin: 7px 0 0; font-size: 13.75px; line-height: 1.6; color: #475569; animation: fadeUpIn 0.3s ease; }
 
-      .heart-photo-frame { position: relative; height: 430px; overflow: hidden; border-radius: 6px; background: #e2e8f0; box-shadow: 0 18px 42px rgba(15, 23, 42, 0.1); }
-      .heart-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.03); transition: opacity 0.55s ease, transform 0.8s ease; }
+      .heart-photo-frame { position: relative; height: 435px; overflow: hidden; border-radius: 8px; background: #e2e8f0; box-shadow: 0 20px 44px rgba(15, 23, 42, 0.12); }
+      .heart-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.03); transition: opacity 0.55s ease, transform 0.85s ease; }
       .heart-photo.photo-active { opacity: 1; transform: scale(1); }
+      .heart-photo-caption { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 18px 22px; background: linear-gradient(transparent, rgba(11, 29, 69, 0.86)); color: #fff; font-size: 13.5px; font-weight: 600; }
 
-      /* Holistic Learning 4-Color Bar Section */
-      .academics-section { background: #fff; padding: 72px 0; }
+      /* 4-Color Spectrum Academics Section */
+      .academics-section { background: #fff; padding: 74px 0; }
       .academics-head { margin-bottom: 24px; }
       .academics-kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #475569; margin-bottom: 8px; }
       .academics-title { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; color: #111827; }
-
       .spectrum-bar { display: grid; grid-template-columns: repeat(4, 1fr); height: 6px; width: 100%; margin-bottom: 28px; }
       .seg-yellow { background: #eab308; }
       .seg-red { background: #dc2626; }
@@ -601,39 +654,16 @@ interface SchoolNotice {
       .wing-links { display: flex; flex-direction: column; gap: 5px; margin-bottom: 18px; }
       .wing-links a { font-size: 13.5px; font-weight: 600; color: #059669; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
       .wing-links a:hover { color: #047857; text-decoration: underline; }
-      .wing-photo-wrap { height: 172px; overflow: hidden; border-radius: 4px; background: #f1f5f9; }
+      .arrow-ico { transition: transform 0.2s; display: inline-block; }
+      .wing-links a:hover .arrow-ico { transform: translate(2px, -2px); }
+      .wing-photo-wrap { height: 172px; overflow: hidden; border-radius: 6px; background: #f1f5f9; }
       .wing-photo-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s ease; }
       .wing-col:hover .wing-photo-wrap img { transform: scale(1.06); }
-
-      /* Campus Life & Notice Board */
-      .campus-life-section { background: #f8f7f3; padding: 68px 0; border-top: 1px solid #e5e7eb; }
-      .campus-split { display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 24px; align-items: start; }
-      .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-      .gallery-card { margin: 0; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; overflow: hidden; transition: transform 0.25s ease; }
-      .gallery-card:hover { transform: translateY(-3px); }
-      .gallery-img-wrap { overflow: hidden; height: 168px; }
-      .gallery-card img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.45s ease; }
-      .gallery-card:hover img { transform: scale(1.05); }
-      .gallery-card figcaption { padding: 11px 14px; display: flex; flex-direction: column; gap: 2px; }
-      .gallery-card strong { font-size: 14px; color: #0b1d45; }
-      .gallery-card span { font-size: 12px; color: #64748b; }
-
-      .side-stack { display: flex; flex-direction: column; gap: 18px; }
-      .notice-board, .office-desk { background: #fff; border: 1px solid #e5e7eb; border-top: 4px solid #0b1d45; border-radius: 6px; padding: 20px; }
-      .office-desk { border-top-color: #eab308; }
-      .notice-kicker { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #b45309; letter-spacing: 0.08em; }
-      .notice-board h3, .office-desk h3 { margin: 4px 0 12px; font-size: 18px; color: #0b1d45; }
-      .office-desk p { margin: 0; font-size: 13.75px; line-height: 1.6; color: #475569; }
-      .notice-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-      .notice-list li { padding-left: 12px; border-left: 3px solid #eab308; transition: transform 0.15s; }
-      .notice-list li:hover { transform: translateX(3px); }
-      .notice-meta { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: #1d4ed8; margin-bottom: 2px; }
-      .notice-list p { margin: 0; font-size: 13.25px; line-height: 1.45; color: #1e293b; }
 
       .section-highlight { outline: 3px solid #1d4ed8 !important; outline-offset: 3px; }
 
       @media (max-width: 960px) {
-        .hero-grid, .heart-grid, .campus-split, .wings-grid { grid-template-columns: 1fr; }
+        .hero-grid, .heart-grid, .wings-grid { grid-template-columns: 1fr; }
         .numbers-grid { grid-template-columns: repeat(2, 1fr); }
         .number-col { border-right: 0; border-bottom: 1px solid #e5e7eb; padding-bottom: 14px; }
         .heart-photo-frame { height: 320px; }
@@ -642,7 +672,7 @@ interface SchoolNotice {
 
       @media (max-width: 600px) {
         .site-search { width: 100%; order: 3; }
-        .gallery-grid, .snapshot-row, .numbers-grid { grid-template-columns: 1fr; }
+        .snapshot-row, .numbers-grid { grid-template-columns: 1fr; }
         .search-dropdown { left: 0; right: 0; width: 100%; }
       }
     `,
@@ -676,8 +706,8 @@ export class DemoSchoolComponent implements OnInit, AfterViewInit, OnDestroy {
   ];
 
   readonly counterStats: CounterStat[] = [
-    { id: 'years', target: 22, suffix: '+', label: 'Years in Thrissur Since 2004' },
-    { id: 'students', target: 1450, suffix: '+', label: 'Students Enrolled (KG – XII)' },
+    { id: 'years', target: 22, suffix: '+', label: 'Years Serving Thrissur Since 2004' },
+    { id: 'students', target: 1450, suffix: '+', label: 'Students on Campus (KG to XII)' },
     { id: 'books', target: 12000, suffix: '+', label: 'Volumes in Central Library' },
     { id: 'buses', target: 14, suffix: '', label: 'GPS Campus Bus Routes' },
   ];
@@ -687,36 +717,40 @@ export class DemoSchoolComponent implements OnInit, AfterViewInit, OnDestroy {
       id: 'child',
       num: '01',
       color: '#eab308',
-      title: 'Child at the Centre',
+      title: 'Personal Attention from Day One',
+      caption: 'Early Years Wing • Play-Based Classroom Sessions',
       description:
-        'Creating a warm Kindergarten through Senior Secondary environment where every student is known, guided personally, and encouraged to ask questions.',
+        'Small class sections from Nursery through Class XII allow our teachers to know every student well, encouraging curiosity, confidence, and steady academic growth.',
       imageUrl: '/assets/photo-early-years.jpg',
     },
     {
       id: 'community',
       num: '02',
       color: '#dc2626',
-      title: 'Rooted Community & Faculty',
+      title: 'Teachers Who Mentor Beyond Books',
+      caption: 'Irinjalakuda Campus • Students & Faculty Mentorship',
       description:
-        'Committed CBSE faculty mentoring young learners across Irinjalakuda, Chalakudy, Kodungallur & Thrissur with strong values and discipline.',
+        'Experienced CBSE educators guide students across Irinjalakuda, Chalakudy, Kodungallur, and Thrissur in classroom studies, public speaking, music, and athletics.',
       imageUrl: '/assets/photo-india-students.jpg',
     },
     {
       id: 'discovery',
       num: '03',
       color: '#1e3a8a',
-      title: 'Hands-On Science & Inquiry',
+      title: 'Learning by Experimenting',
+      caption: 'Science Block • Physics, Chemistry & Biology Labs',
       description:
-        'Learning through experimentation in Physics, Chemistry, Biology, Computer Science, and Robotics laboratories rather than rote memorization.',
+        'Practical laboratory sessions in Physics, Chemistry, Biology, Computer Science, and Robotics give students hands-on understanding beyond textbooks.',
       imageUrl: '/assets/photo-lab.jpg',
     },
     {
       id: 'safe-travel',
       num: '04',
       color: '#059669',
-      title: 'Safe Travel & Daily Care',
+      title: 'Safe Door-to-Door Transport & Care',
+      caption: 'District Bus Network • 14 GPS-Tracked School Routes',
       description:
-        '14 GPS-tracked school buses with trained attendants and an on-campus infirmary team looking after every child from doorstep to classroom.',
+        'Fourteen monitored school buses with trained route attendants and an on-campus infirmary look after students reliably throughout the day.',
       imageUrl: '/assets/photo-bus.jpg',
     },
   ];
@@ -724,12 +758,12 @@ export class DemoSchoolComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly academicWings: AcademicWing[] = [
     {
       id: 'admissions',
-      title: 'Foundation & Primary Years',
+      title: 'Kindergarten & Primary Years',
       description:
-        'Play-way Kindergarten and strong Primary foundation in Languages, Numeracy & Environmental Studies. Applications open every January.',
+        'Warm early-years classrooms focused on reading, numeracy, art, and discovery. Applications open each January at our Irinjalakuda campus office.',
       links: [
-        { label: 'Admissions 2026–27', targetId: 'office' },
-        { label: 'Kindergarten Timings', targetId: 'timings' },
+        { label: 'Admissions 2026-27', targetId: 'office' },
+        { label: 'Kindergarten Hours', targetId: 'timings' },
       ],
       imageUrl: '/assets/photo-early-years.jpg',
       keywords:
@@ -739,10 +773,10 @@ export class DemoSchoolComponent implements OnInit, AfterViewInit, OnDestroy {
       id: 'curriculum',
       title: 'Middle & Senior Secondary',
       description:
-        'CBSE Affiliation No. 930012 delivering NCERT Science & Commerce pathways from Class VI to Class XII with dedicated board guidance.',
+        'CBSE Affiliation No. 930012 covering NCERT Middle School, Secondary board preparation, and Class XI to XII Science and Commerce streams.',
       links: [
         { label: 'CBSE Affiliation 930012', targetId: 'office' },
-        { label: 'School Schedule', targetId: 'timings' },
+        { label: 'Daily School Schedule', targetId: 'timings' },
       ],
       imageUrl: '/assets/photo-books.jpg',
       keywords:
@@ -750,12 +784,12 @@ export class DemoSchoolComponent implements OnInit, AfterViewInit, OnDestroy {
     },
     {
       id: 'labs',
-      title: 'STEM & Innovation Labs',
+      title: 'Science, Computer & Robotics',
       description:
-        'Interactive digital classrooms paired with Physics, Chemistry, Biology laboratories and two Computer & Robotics innovation spaces.',
+        'Interactive smart classrooms paired with dedicated Physics, Chemistry, Biology labs and two Computer and Robotics innovation rooms.',
       links: [
-        { label: 'Science Laboratories', targetId: 'campus-life' },
-        { label: 'Upcoming Exhibitions', targetId: 'notices' },
+        { label: 'View Lab Gallery', targetId: 'campus-life' },
+        { label: 'Science Exhibitions', targetId: 'notices' },
       ],
       imageUrl: '/assets/photo-lab.jpg',
       keywords:
@@ -763,11 +797,11 @@ export class DemoSchoolComponent implements OnInit, AfterViewInit, OnDestroy {
     },
     {
       id: 'sports',
-      title: 'Sports, Library & Auditorium',
+      title: 'Library, Sports & Auditorium',
       description:
-        '12,000+ book reading hall, outdoor basketball court, full-size football ground, indoor auditorium, and trained medical infirmary.',
+        'Central reading hall with over 12,000 books, outdoor basketball court, football field, indoor auditorium, trained infirmary, and 14 bus routes.',
       links: [
-        { label: '12,000+ Volume Library', targetId: 'campus-life' },
+        { label: 'Campus Facilities', targetId: 'campus-life' },
         { label: '14 Bus Routes', targetId: 'transport' },
       ],
       imageUrl: '/assets/real-sports.jpg',
@@ -780,19 +814,19 @@ export class DemoSchoolComponent implements OnInit, AfterViewInit, OnDestroy {
     {
       id: 'library-hall',
       title: 'Central Reading Hall',
-      subtitle: '12,000+ Volumes & Study Desks',
+      subtitle: '12,000+ Volumes & Quiet Study Tables',
       imageUrl: '/assets/photo-studyhall.jpg',
     },
     {
       id: 'classrooms',
       title: 'Bright School Classrooms',
-      subtitle: 'Learning Spaces for KG – Class XII',
+      subtitle: 'Learning Spaces for KG to Class XII',
       imageUrl: '/assets/real-classroom.jpg',
     },
     {
       id: 'student-life',
       title: 'Students & Mentors',
-      subtitle: 'Thrissur District Community Since 2004',
+      subtitle: 'Thrissur Campus Community Since 2004',
       imageUrl: '/assets/photo-india-students.jpg',
     },
     {
@@ -807,17 +841,17 @@ export class DemoSchoolComponent implements OnInit, AfterViewInit, OnDestroy {
     {
       date: 'January 2026',
       department: 'Admissions',
-      title: 'Application forms open for Nursery to Class IX and Class XI (2026–27).',
+      title: 'Application forms open for Nursery to Class IX and Class XI (2026-27).',
     },
     {
-      date: 'Mon–Sat',
+      date: 'Mon to Sat',
       department: 'Office Desk',
       title: 'Campus admission desk open 8:30 AM to 4:00 PM at Irinjalakuda main block.',
     },
     {
       date: 'Transport',
       department: 'Bus Routes',
-      title: 'Bus pass renewals active for Irinjalakuda, Chalakudy, Kodungallur & Thrissur.',
+      title: 'Bus pass renewals open for Irinjalakuda, Chalakudy, Kodungallur & Thrissur.',
     },
     {
       date: 'Activities',
@@ -849,7 +883,7 @@ export class DemoSchoolComponent implements OnInit, AfterViewInit, OnDestroy {
       targetId: 'office',
       category: 'Office',
       title: 'Parent Helpdesk & Office Hours',
-      summary: 'Open Mon–Sat, 8:30 AM – 4:00 PM on Koodalmanikyam Road • +91 480 282 5678.',
+      summary: 'Open Mon to Sat, 8:30 AM to 4:00 PM on Koodalmanikyam Road (+91 480 282 5678).',
       keywords: 'office fee tc transfer certificate contact hours appointment',
     },
     {
@@ -858,7 +892,7 @@ export class DemoSchoolComponent implements OnInit, AfterViewInit, OnDestroy {
       category: 'Timings',
       title: 'School & Kindergarten Timings',
       summary:
-        'Regular classes 8:45 AM – 3:15 PM (Mon–Fri); Kindergarten 9:00 AM – 12:45 PM.',
+        'Regular classes 8:45 AM to 3:15 PM (Mon to Fri); Kindergarten 9:00 AM to 12:45 PM.',
       keywords: 'timing schedule hours bell morning kindergarten',
     },
     {
@@ -866,16 +900,16 @@ export class DemoSchoolComponent implements OnInit, AfterViewInit, OnDestroy {
       targetId: 'notices',
       category: 'Notices',
       title: 'School Notice Board & Circulars',
-      summary: 'Admissions 2026–27 forms, bus passes, Science Exhibition & Sports Trials.',
+      summary: 'Admissions 2026-27 forms, bus passes, Science Exhibition & Sports Trials.',
       keywords: 'notice circular event exhibition club sports',
     },
     {
       id: 'contact',
       targetId: 'contact',
       category: 'Contact',
-      title: 'Campus Address & Email',
+      title: 'Campus Address, Hours & Footer Directory',
       summary:
-        'Koodalmanikyam Road, Irinjalakuda, Thrissur, Kerala 680121 • info@abcpublicschool.edu.in',
+        'Koodalmanikyam Road, Irinjalakuda, Thrissur, Kerala 680121 | info@abcpublicschool.edu.in',
       keywords: 'address location 680121 phone email irinjalakuda',
     },
   ];
@@ -928,7 +962,6 @@ export class DemoSchoolComponent implements OnInit, AfterViewInit, OnDestroy {
       this.activeSlide.update((idx) => (idx + 1) % this.heroSlides.length);
     }, 7500);
 
-    // Animate hero stat numbers softly on first paint
     this.animateNumber(14, 900, (val) => this.heroBusCount.set(val));
     this.animateNumber(12000, 1200, (val) => this.heroBookCount.set(val));
   }

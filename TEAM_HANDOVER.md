@@ -1,31 +1,32 @@
-# GJ School AI Assistant — Web Development Team Handover Guide
+# Chatbot Deployment & Web Team Handover Guide
 
-This guide explains how GJ Infotech's web development team can maintain, switch AI keys/providers, and embed the chatbot on any client website **without modifying PHP or Angular code**.
+This guide explains how the web development team can take the chatbot service (`backend/` + `database/`) from this repository, switch AI keys or models without changing code, and embed `widget.js` onto already-built school websites.
+
+> Note: The `frontend/` Angular showcase website is only a local sample host page and is not needed for integrating the chatbot into client school websites.
 
 ---
 
 ## 1. Switching AI Providers or API Keys (Zero Code Changes)
 
 All AI keys live in **one file** on the backend server: `.env` (in the project root).
-Editing `.env` takes effect **immediately on the next chat request** — no code changes and no Angular rebuild needed.
+Editing `.env` takes effect **immediately on the next chat request** with no code changes or frontend builds required.
 
-### Option A — Simplest: Paste any key into `AI_API_KEY` (Auto-Detect)
-In `.env`, keep `AI_PROVIDER=auto` and paste either a Gemini key or an OpenAI key (`sk-...`) into `AI_API_KEY` (and leave `GEMINI_API_KEY` / `OPENAI_API_KEY` empty):
+### Option A: Simplest Auto-Detect (`AI_API_KEY`)
+In `.env`, keep `AI_PROVIDER=auto` and paste either a Gemini key or an OpenAI key (`sk-...`) into `AI_API_KEY` (leave `GEMINI_API_KEY` and `OPENAI_API_KEY` empty):
 ```env
 AI_PROVIDER=auto
 AI_API_KEY=sk-your-openai-api-key-here
 ```
-- If the key starts with `sk-`, the backend automatically uses **OpenAI** (`gpt-4o-mini`).
-- Otherwise, it automatically uses **Google Gemini** (`gemini-2.5-flash`).
+- Keys starting with `sk-` automatically select **OpenAI** (`gpt-4o-mini`).
+- Otherwise, the backend automatically uses **Google Gemini** (`gemini-2.5-flash`).
 
-### Option B — Explicit Provider Keys
-You can also set `GEMINI_API_KEY` or `OPENAI_API_KEY` individually:
+### Option B: Explicit Provider Keys
 ```env
 AI_PROVIDER=openai
 OPENAI_API_KEY=sk-your-openai-api-key-here
 OPENAI_CHAT_MODEL=gpt-4o-mini
 ```
-*(Even if you forget to change `AI_PROVIDER`, clearing `GEMINI_API_KEY` and filling `OPENAI_API_KEY` automatically switches to OpenAI.)*
+*(Clearing `GEMINI_API_KEY` and filling `OPENAI_API_KEY` also switches to OpenAI automatically.)*
 
 ### Verify Active Provider & Model in 2 Seconds
 Open `/api/health` in your browser (e.g. `http://127.0.0.1:8000/api/health`):
@@ -35,23 +36,23 @@ Open `/api/health` in your browser (e.g. `http://127.0.0.1:8000/api/health`):
 
 ---
 
-## 2. Embedding on Any School Website (1 Line)
+## 2. Embedding on Any Existing School Website (1 Line)
 
-Paste this tag before `</body>` on any PHP, HTML, WordPress, Laravel, or Angular website:
+Paste this tag before `</body>` on any existing PHP, HTML, WordPress, Laravel, or Angular school site:
 ```html
 <script
-  src="https://ai.gjinfotech.net/widget.js"
+  src="https://your-chatbot-host.example/widget.js"
   data-school="SCHOOL_001"
 ></script>
 ```
 - Local testing URL: `http://127.0.0.1:8000/widget.js`
 - External test page: `http://127.0.0.1:8000/external-site-demo.html`
-- Uses Shadow DOM so client website CSS/JS never interferes with the widget.
+- Uses Shadow DOM so existing client school website CSS/JS never interferes with the widget.
 - Never put API keys in frontend HTML/JS.
 
 ---
 
-## 3. Where School Content & Branding Live (Current vs. Multi-School DB)
+## 3. Multi-School Database Setup (`SCHOOL_001`, `SCHOOL_002`, ...)
 
-- **Currently (Demo `SCHOOL_001`)**: School profile, colors, welcome message, suggested questions, and facts are in `backend/src/Services/DemoKnowledgeService.php`.
-- **Database Schema Ready**: `database/schema.sql` and `database/seed_demo.sql` contain the full multi-school MySQL schema for onboarding `SCHOOL_002`, `SCHOOL_003`, etc.
+- **Demo Fallback (`SCHOOL_001`)**: Demo profile, branding, welcome message, suggested questions, and facts are in `backend/src/Services/DemoKnowledgeService.php` (used automatically when MySQL is not connected).
+- **Production MySQL Multi-School Schema**: Import `database/schema.sql` and `database/seed_demo.sql` to manage separate databases/rows per school (`SCHOOL_001`, `SCHOOL_002`, etc.) behind the same API.

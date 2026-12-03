@@ -1,46 +1,47 @@
-# GJ School AI Assistant
+# School & Campus Helpdesk Chatbot Widget
 
-A scalable, multi-tenant AI virtual assistant platform built for **GJ Infotech** (`ai.gjinfotech.net` proposed) to integrate into school and college websites across PHP, Angular, and other web stacks.
+A multi-tenant, drop-in AI helpdesk chatbot widget (`backend/public/widget.js`) backed by a modular PHP 8.2 REST API (`backend/`) and optional MySQL schema (`database/`).
 
-## How It Works for GJ Infotech Web Developers
+> **Note for Web Development Team:** You only need `backend/` and `database/` to host the chatbot service and embed it across your already-built school or college websites. The `frontend/` folder is strictly a local showcase demo page used to preview the widget and is not required for client deployments.
 
-We maintain **one central AI platform** (`backend/` + `frontend/`) and hand over a **single-line embed script** (`widget.js`) to the web development team for every school website they build:
+---
+
+## Quick Integration Into Already-Built School Websites (1 Line)
+
+Paste this single tag before the closing `</body>` tag on **any existing PHP, HTML, WordPress, Laravel, React, or Angular school website**:
 
 ```html
-<script src="http://127.0.0.1:8000/widget.js" data-school="SCHOOL_001"></script>
+<script
+  src="https://your-chatbot-host.example/widget.js"
+  data-school="SCHOOL_001"
+></script>
 ```
 
-See [INTEGRATION_GUIDE.md](INTEGRATION_GUIDE.md) for details.
+For full attribute options, CORS configuration, and onboarding `SCHOOL_002`, `SCHOOL_003`, etc., see:
+- [INTEGRATION_GUIDE.md](INTEGRATION_GUIDE.md)
+- [TEAM_HANDOVER.md](TEAM_HANDOVER.md)
 
-## Demo URLs (Local Development)
+---
 
-- **Angular ABC Public School Showcase**: `http://localhost:4200`
-- **Standalone HTML External Site Demo** (uses `<script src=".../widget.js">`): `http://127.0.0.1:8000/external-site-demo.html`
-- **PHP Backend API Health**: `http://127.0.0.1:8000/api/health`
+## Repository Structure
 
-## Running Manually
+- `backend/` (**Required for Deployment**): Standalone PHP 8.2 REST API + `backend/public/widget.js` (Shadow DOM isolated floating button and chat panel) + multi-provider AI switching (`GeminiProvider` / `OpenAIProvider`).
+- `database/` (**Optional Multi-School DB**): `schema.sql` and `seed_demo.sql` for onboarding separate school brands, colors, contacts, and knowledge bases.
+- `frontend/` (**Local Demo Site Only**): Standalone Angular 19 showcase website demonstrating how `<script src=".../widget.js">` looks inside a host school page. Safe to omit when deploying the chatbot for client school sites.
 
-### 1. Environment Configuration
-```powershell
-Copy-Item .env.example .env
-# Add your GEMINI_API_KEY (and optional MySQL DB_PASSWORD) inside .env
-```
+---
 
-### 2. PHP Backend API (Port 8000)
-```powershell
-C:\xampp\php\php.exe -S 127.0.0.1:8000 -t backend/public
-```
+## Local Testing URLs
 
-### 3. Angular Frontend (Port 4200)
-```powershell
-cd frontend
-npm install
-npm start
-```
+- **Standalone HTML External Integration Demo** (zero Angular): `http://127.0.0.1:8000/external-site-demo.html`
+- **PHP Backend API Health & Active Model**: `http://127.0.0.1:8000/api/health`
+- **Local Demo School Showcase** (optional): `http://localhost:4200`
 
-### 4. Optional Database Setup (MySQL)
-Set `DB_PASSWORD` in `.env` and import:
-```sql
-SOURCE database/schema.sql;
-SOURCE database/seed_demo.sql;
-```
+### Running Locally
+
+1. Copy `.env.example` to `.env` and add `GEMINI_API_KEY` or `OPENAI_API_KEY`.
+2. Start the PHP chatbot backend on port `8000`:
+   ```powershell
+   C:\xampp\php\php.exe -S 127.0.0.1:8000 -t backend/public
+   ```
+3. *(Optional)* Import `database/schema.sql` and `database/seed_demo.sql` into MySQL and set `DB_PASSWORD` in `.env`.
