@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace GjSchoolAi\Services;
 
+use GjSchoolAi\Config\Env;
+
 /**
  * School configuration and structured knowledge source for ABC Public School (SCHOOL_001).
  * Location: Irinjalakuda, Thrissur, Kerala.
@@ -26,7 +28,7 @@ final class DemoKnowledgeService
             'office_hours' => 'Mon–Sat, 8:30 AM – 4:00 PM',
             'assistant_name' => 'ABC Public School',
             'assistant_subtitle' => '',
-            'logo_url' => 'http://127.0.0.1:8000/assets/abc-school-logo.svg',
+            'logo_url' => rtrim((string) Env::get('APP_URL', 'http://127.0.0.1:8000'), '/') . '/assets/abc-school-logo.svg',
             'primary_color' => '#1B4BB8',
             'widget_position' => 'bottom-right',
             'default_language' => 'en',

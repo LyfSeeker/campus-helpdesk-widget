@@ -4,19 +4,22 @@ declare(strict_types=1);
 
 namespace GjSchoolAi\Controllers;
 
+use GjSchoolAi\Core\AdminAuth;
 use GjSchoolAi\Core\Request;
 use GjSchoolAi\Core\Response;
-use GjSchoolAi\Services\DemoKnowledgeService;
 use GjSchoolAi\Services\KnowledgeStoreService;
+use GjSchoolAi\Services\SchoolRepository;
 use Throwable;
 
 final class DocumentController
 {
     public function index(Request $request): void
     {
+        AdminAuth::requireAdmin($request);
+
         $schoolCode = strtoupper(trim((string) $request->input('school_code', 'SCHOOL_001')));
-        $demo = new DemoKnowledgeService();
-        if ($demo->getSchoolConfig($schoolCode) === null) {
+        $repo = new SchoolRepository();
+        if ($repo->findActiveSchoolConfig($schoolCode) === null) {
             Response::error('School not found.', 404, 'SCHOOL_NOT_FOUND');
         }
 
@@ -29,11 +32,13 @@ final class DocumentController
 
     public function upload(Request $request): void
     {
+        AdminAuth::requireAdmin($request);
+
         $schoolCode = strtoupper(trim((string) $request->input('school_code', 'SCHOOL_001')));
         $customTitle = trim((string) $request->input('document_name', ''));
 
-        $demo = new DemoKnowledgeService();
-        if ($demo->getSchoolConfig($schoolCode) === null) {
+        $repo = new SchoolRepository();
+        if ($repo->findActiveSchoolConfig($schoolCode) === null) {
             Response::error('School not found.', 404, 'SCHOOL_NOT_FOUND');
         }
 
@@ -55,6 +60,8 @@ final class DocumentController
 
     public function delete(Request $request, array $params = []): void
     {
+        AdminAuth::requireAdmin($request);
+
         $docId = trim((string) ($params['id'] ?? ''));
         $schoolCode = strtoupper(trim((string) $request->input('school_code', 'SCHOOL_001')));
 

@@ -1,0 +1,342 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GjSchoolAi\Services;
+
+use GjSchoolAi\Config\Database;
+use GjSchoolAi\Config\Env;
+use PDO;
+use Throwable;
+
+/**
+ * Multi-tenant MySQL repository for schools, branding settings, FAQs, domain checks,
+ * and chat/usage logging, with automatic DemoKnowledgeService fallback for SCHOOL_001.
+ */
+final class SchoolRepository
+{
+    private DemoKnowledgeService $demoService;
+
+    public function __construct(?DemoKnowledgeService $demoService = null)
+    {
+        $this->demoService = $demoService ?? new DemoKnowledgeService();
+    }
+
+    public function findActiveSchoolConfig(string $schoolCode): ?array
+    {
+        $code = strtoupper(trim($schoolCode));
+        if ($code === '') {
+            return null;
+        }
+
+        $pdo = Database::connection();
+        if ($pdo !== null) {
+            try {
+                $stmt = $pdo->prepare(
+                    'SELECT s.school_code, s.school_name, s.board, s.location,
+                            s.contact_email, s.contact_phone,
+                            a.assistant_name, a.assistant_subtitle, a.logo_url,
+                            a.primary_color, a.welcome_message, a.suggested_questions,
+                            a.default_language, a.supported_languages, a.widget_position
+                     FROM schools s
+                     LEFT JOIN school_ai_settings a ON a.school_id = s.id
+                     WHERE UPPER(s.school_code) = :code AND s.status = :status
+                     LIMIT 1'
+                );
+                $stmt->execute([
+                    ':code' => $code,
+                    ':status' => 'active',
+                ]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+                if (is_array($row)) {
+                    return $this->mapDbConfigRow($row);
+                }
+            } catch (Throwable $e) {
+                UsageService::logError('MySQL school lookup failed: ' . $e->getMessage());
+            }
+        }
+
+        return $this->demoService->getSchoolConfig($code);
+    }
+
+    /**
+     * @return array<int, array{source: string, content: string}>
+     */
+    public function getKnowledgeSections(string $schoolCode): array
+    {
+        $code = strtoupper(trim($schoolCode));
+        $sections = [];
+        $pdo = Database::connection();
+
+        if ($pdo !== null) {
+            try {
+                $schoolStmt = $pdo->prepare(
+                    'SELECT id, school_name, board, location, contact_email, contact_phone
+                     FROM schools
+                     WHERE UPPER(school_code) = :code AND status = :status
+                     LIMIT 1'
+                );
+                $schoolStmt->execute([':code' => $code, ':status' => 'active']);
+                $school = $schoolStmt->fetch(PDO::FETCH_ASSOC);
+
+                if (is_array($school)) {
+                    $schoolId = (int) $school['id'];
+                    $sections[] = [
+                        'source' => 'School Profile',
+                        'content' => sprintf(
+                            '%s (%s) located in %s. Contact phone: %s. Email: %s.',
+                            (string) $school['school_name'],
+                            (string) ($school['board'] ?: 'Affiliated School'),
+                            (string) ($school['location'] ?: 'India'),
+                            (string) ($school['contact_phone'] ?: 'school office'),
+                            (string) ($school['contact_email'] ?: 'school office email')
+                        ),
+                    ];
+
+                    $faqStmt = $pdo->prepare(
+                        'SELECT category, question, answer
+                         FROM school_faqs
+                         WHERE school_id = :sid AND is_active = 1
+                         ORDER BY id ASC'
+                    );
+                    $faqStmt->execute([':sid' => $schoolId]);
+                    while ($faq = $faqStmt->fetch(PDO::FETCH_ASSOC)) {
+                        $sections[] = [
+                            'source' => (string) ($faq['category'] ?: 'School FAQ'),
+                            'content' => trim((string) $faq['question']) . "\n" . trim((string) $faq['answer']),
+                        ];
+                    }
+
+                    $chunkStmt = $pdo->prepare(
+                        'SELECT d.document_name, c.chunk_content
+                         FROM document_chunks c
+                         INNER JOIN school_documents d ON d.id = c.document_id
+                         WHERE c.school_id = :sid AND d.processing_status = :status
+                         ORDER BY c.id ASC
+                         LIMIT 30'
+                    );
+                    $chunkStmt->execute([':sid' => $schoolId, ':status' => 'indexed']);
+                    while ($chunk = $chunkStmt->fetch(PDO::FETCH_ASSOC)) {
+                        $sections[] = [
+                            'source' => (string) ($chunk['document_name'] ?: 'School Document'),
+                            'content' => (string) $chunk['chunk_content'],
+                        ];
+                    }
+                }
+            } catch (Throwable $e) {
+                UsageService::logError('MySQL knowledge lookup failed: ' . $e->getMessage());
+            }
+        }
+
+        if ($sections === []) {
+            return $this->demoService->getKnowledgeSections($code);
+        }
+
+        return $sections;
+    }
+
+    public function buildFallbackReply(string $schoolCode, string $message, array $schoolConfig): array
+    {
+        if (strtoupper(trim($schoolCode)) === 'SCHOOL_001') {
+            return $this->demoService->answerDemoQuestion($schoolCode, $message);
+        }
+
+        $name = (string) ($schoolConfig['school_name'] ?? 'our school');
+        $phone = (string) ($schoolConfig['contact_phone'] ?? '');
+        $email = (string) ($schoolConfig['contact_email'] ?? '');
+        $contact = trim(implode(' or ', array_filter([$phone, $email])));
+        $suffix = $contact !== '' ? " Please contact {$contact}." : '';
+
+        return [
+            'answer' => "I'm sorry, I could not reach the AI service or find a direct match in {$name}'s resources right now.{$suffix}",
+            'sources' => [],
+            'answered' => false,
+        ];
+    }
+
+    public function isAllowedDomain(string $origin): bool
+    {
+        $host = parse_url($origin, PHP_URL_HOST);
+        if (!is_string($host) || $host === '') {
+            return false;
+        }
+        $port = parse_url($origin, PHP_URL_PORT);
+        $hostWithPort = $port !== null ? strtolower($host) . ':' . $port : strtolower($host);
+        $hostLower = strtolower($host);
+
+        $pdo = Database::connection();
+        if ($pdo === null) {
+            return false;
+        }
+
+        try {
+            $stmt = $pdo->prepare(
+                'SELECT 1
+                 FROM school_domains d
+                 INNER JOIN schools s ON s.id = d.school_id
+                 WHERE s.status = :s_status AND d.status = :d_status
+                   AND LOWER(d.domain) IN (:h1, :h2)
+                 LIMIT 1'
+            );
+            $stmt->execute([
+                ':s_status' => 'active',
+                ':d_status' => 'active',
+                ':h1' => $hostLower,
+                ':h2' => $hostWithPort,
+            ]);
+            return $stmt->fetchColumn() !== false;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    public function recordChatInteraction(
+        string $schoolCode,
+        string $sessionIdentifier,
+        ?string $originDomain,
+        string $userMessage,
+        string $assistantReply,
+        array $sources,
+        bool $wasAnswered,
+        string $provider,
+        string $model,
+        int $inputTokens,
+        int $outputTokens
+    ): void {
+        $pdo = Database::connection();
+        if ($pdo === null) {
+            return;
+        }
+
+        try {
+            $schoolStmt = $pdo->prepare('SELECT id FROM schools WHERE UPPER(school_code) = :code LIMIT 1');
+            $schoolStmt->execute([':code' => strtoupper(trim($schoolCode))]);
+            $schoolId = $schoolStmt->fetchColumn();
+            if ($schoolId === false) {
+                return;
+            }
+            $sid = (int) $schoolId;
+
+            $sessInsert = $pdo->prepare(
+                'INSERT INTO chat_sessions (school_id, session_identifier, origin_domain)
+                 VALUES (:sid, :ident, :origin)
+                 ON DUPLICATE KEY UPDATE last_activity_at = CURRENT_TIMESTAMP'
+            );
+            $sessInsert->execute([
+                ':sid' => $sid,
+                ':ident' => substr($sessionIdentifier, 0, 100),
+                ':origin' => $originDomain !== null ? substr($originDomain, 0, 255) : null,
+            ]);
+
+            $sessLookup = $pdo->prepare(
+                'SELECT id FROM chat_sessions WHERE school_id = :sid AND session_identifier = :ident LIMIT 1'
+            );
+            $sessLookup->execute([':sid' => $sid, ':ident' => substr($sessionIdentifier, 0, 100)]);
+            $chatSessionId = (int) $sessLookup->fetchColumn();
+
+            if ($chatSessionId > 0) {
+                $msgInsert = $pdo->prepare(
+                    'INSERT INTO chat_messages (school_id, session_id, role, message, sources_json, was_answered)
+                     VALUES (:sid, :cid, :role, :msg, :sources, :answered)'
+                );
+                $msgInsert->execute([
+                    ':sid' => $sid,
+                    ':cid' => $chatSessionId,
+                    ':role' => 'user',
+                    ':msg' => $userMessage,
+                    ':sources' => null,
+                    ':answered' => 1,
+                ]);
+                $msgInsert->execute([
+                    ':sid' => $sid,
+                    ':cid' => $chatSessionId,
+                    ':role' => 'assistant',
+                    ':msg' => $assistantReply,
+                    ':sources' => json_encode(array_values($sources), JSON_UNESCAPED_SLASHES),
+                    ':answered' => $wasAnswered ? 1 : 0,
+                ]);
+            }
+
+            if ($inputTokens > 0 || $outputTokens > 0) {
+                $usageInsert = $pdo->prepare(
+                    'INSERT INTO ai_usage (school_id, provider, model, operation_type, input_tokens, output_tokens)
+                     VALUES (:sid, :provider, :model, :op, :in_tok, :out_tok)'
+                );
+                $usageInsert->execute([
+                    ':sid' => $sid,
+                    ':provider' => substr($provider, 0, 40),
+                    ':model' => substr($model, 0, 80),
+                    ':op' => 'chat',
+                    ':in_tok' => max(0, $inputTokens),
+                    ':out_tok' => max(0, $outputTokens),
+                ]);
+            }
+        } catch (Throwable $e) {
+            UsageService::logError('MySQL chat logging failed: ' . $e->getMessage());
+        }
+    }
+
+    private function mapDbConfigRow(array $row): array
+    {
+        $appUrl = rtrim((string) Env::get('APP_URL', 'http://127.0.0.1:8000'), '/');
+        $rawLogo = trim((string) ($row['logo_url'] ?? ''));
+        if ($rawLogo === '') {
+            $logoUrl = $appUrl . '/assets/abc-school-logo.svg';
+        } elseif (str_starts_with($rawLogo, '/')) {
+            $logoUrl = $appUrl . $rawLogo;
+        } else {
+            $logoUrl = $rawLogo;
+        }
+
+        $suggested = $this->decodeJsonArray($row['suggested_questions'] ?? null, [
+            'Admission Information',
+            'Fee Structure',
+            'School Timings',
+            'Facilities & Contact',
+        ]);
+        $languages = $this->decodeJsonArray($row['supported_languages'] ?? null, ['en']);
+
+        return [
+            'school_code' => (string) $row['school_code'],
+            'school_name' => (string) $row['school_name'],
+            'board' => (string) ($row['board'] ?? 'Affiliated School'),
+            'location' => (string) ($row['location'] ?? ''),
+            'contact_phone' => (string) ($row['contact_phone'] ?? ''),
+            'contact_email' => (string) ($row['contact_email'] ?? ''),
+            'office_hours' => 'Mon–Sat, 8:30 AM – 4:00 PM',
+            'assistant_name' => (string) ($row['assistant_name'] ?: $row['school_name']),
+            'assistant_subtitle' => (string) ($row['assistant_subtitle'] ?? ''),
+            'logo_url' => $logoUrl,
+            'primary_color' => (string) ($row['primary_color'] ?: '#1B4BB8'),
+            'widget_position' => ($row['widget_position'] ?? 'bottom-right') === 'bottom-left'
+                ? 'bottom-left'
+                : 'bottom-right',
+            'default_language' => (string) ($row['default_language'] ?: 'en'),
+            'supported_languages' => $languages,
+            'welcome_message' => (string) (
+                $row['welcome_message']
+                ?: ('Welcome to ' . $row['school_name'] . '! How can we help you today?')
+            ),
+            'suggested_questions' => $suggested,
+        ];
+    }
+
+    /**
+     * @param array<int, string> $default
+     * @return array<int, string>
+     */
+    private function decodeJsonArray(mixed $raw, array $default): array
+    {
+        if (is_array($raw)) {
+            return $raw !== [] ? $raw : $default;
+        }
+        if (is_string($raw) && trim($raw) !== '') {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded) && $decoded !== []) {
+                return array_values(array_map('strval', $decoded));
+            }
+        }
+        return $default;
+    }
+}

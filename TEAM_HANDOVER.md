@@ -54,5 +54,21 @@ Paste this tag before `</body>` on any existing PHP, HTML, WordPress, Laravel, o
 
 ## 3. Multi-School Database Setup (`SCHOOL_001`, `SCHOOL_002`, ...)
 
-- **Demo Fallback (`SCHOOL_001`)**: Demo profile, branding, welcome message, suggested questions, and facts are in `backend/src/Services/DemoKnowledgeService.php` (used automatically when MySQL is not connected).
-- **Production MySQL Multi-School Schema**: Import `database/schema.sql` and `database/seed_demo.sql` to manage separate databases/rows per school (`SCHOOL_001`, `SCHOOL_002`, etc.) behind the same API.
+- **Active MySQL Lookup + Automatic Fallback**: `WidgetConfigController`, `ChatController`, and `DocumentController` query MySQL first via `SchoolRepository` (`schools`, `school_ai_settings`, `school_faqs`, `document_chunks`, `school_domains`), and automatically fall back to `DemoKnowledgeService` for `SCHOOL_001` when MySQL is unavailable.
+- **Production MySQL Multi-School Schema**: Import `database/schema.sql` and `database/seed_demo.sql` into MySQL and set `DB_PASSWORD` in `.env`. A ready-to-copy `SCHOOL_002` SQL template is included at the bottom of `database/seed_demo.sql`.
+- **Allowed School Websites (CORS)**: Add client school domains either in `.env` (`ALLOWED_ORIGINS=https://school1.edu.in,https://school2.edu.in`) or in the MySQL `school_domains` table (`status = 'active'`). Set `APP_URL` in `.env` so relative logo URLs resolve cleanly.
+
+---
+
+## 4. Protected Document Upload API (`ADMIN_API_KEY`)
+
+School knowledge upload and delete endpoints (`/api/documents`, `/api/documents/upload`, `/api/documents/{id}`) require `ADMIN_API_KEY` configured in `.env`.
+Send the admin key on every request using either header:
+```http
+X-Admin-Key: your-admin-api-key
+```
+or:
+```http
+Authorization: Bearer your-admin-api-key
+```
+

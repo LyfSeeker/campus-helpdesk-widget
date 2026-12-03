@@ -27,6 +27,7 @@ final class HealthController
             'active_ai_provider' => $resolvedAi['name'],
             'active_model' => AIProviderFactory::activeModel($resolvedAi['name']),
             'ai_configured' => $resolvedAi['provider'] !== null,
+            'admin_api_configured' => trim((string) Env::get('ADMIN_API_KEY', '')) !== '',
             'timestamp' => gmdate('c'),
         ]);
     }

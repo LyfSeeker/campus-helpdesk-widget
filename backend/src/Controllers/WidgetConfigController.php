@@ -6,7 +6,7 @@ namespace GjSchoolAi\Controllers;
 
 use GjSchoolAi\Core\Request;
 use GjSchoolAi\Core\Response;
-use GjSchoolAi\Services\DemoKnowledgeService;
+use GjSchoolAi\Services\SchoolRepository;
 
 final class WidgetConfigController
 {
@@ -17,8 +17,8 @@ final class WidgetConfigController
             Response::error('School code is required.', 422, 'VALIDATION_ERROR');
         }
 
-        $service = new DemoKnowledgeService();
-        $config = $service->getSchoolConfig($schoolCode);
+        $repo = new SchoolRepository();
+        $config = $repo->findActiveSchoolConfig($schoolCode);
 
         if ($config === null) {
             Response::error('School not found or inactive.', 404, 'SCHOOL_NOT_FOUND');

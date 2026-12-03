@@ -9,9 +9,9 @@ use GjSchoolAi\Core\Response;
 use GjSchoolAi\Services\AI\AIProviderFactory;
 use GjSchoolAi\Services\AI\AIProviderInterface;
 use GjSchoolAi\Services\AI\GeminiProvider;
-use GjSchoolAi\Services\DemoKnowledgeService;
 use GjSchoolAi\Services\DocumentExtractor;
 use GjSchoolAi\Services\KnowledgeStoreService;
+use GjSchoolAi\Services\SchoolRepository;
 use GjSchoolAi\Services\UsageService;
 use RuntimeException;
 use Throwable;
@@ -52,14 +52,15 @@ final class ChatController
             Response::error('Too many requests. Please wait a moment before sending another question.', 429, 'RATE_LIMITED');
         }
 
-        $knowledgeService = new DemoKnowledgeService();
-        $schoolConfig = $knowledgeService->getSchoolConfig($schoolCode);
+        $repo = new SchoolRepository();
+        $schoolConfig = $repo->findActiveSchoolConfig($schoolCode);
         if ($schoolConfig === null) {
             Response::error('School not found or inactive.', 404, 'SCHOOL_NOT_FOUND');
         }
 
         $resolvedSessionId = $sessionId !== '' ? $sessionId : bin2hex(random_bytes(8));
         $resolvedAi = AIProviderFactory::resolve();
+        $originHeader = $_SERVER['HTTP_ORIGIN'] ?? null;
 
         try {
             $preparedAttachments = $this->prepareChatAttachments($uploadedFiles, $resolvedAi['provider']);
@@ -69,7 +70,7 @@ final class ChatController
 
         $knowledgeStore = new KnowledgeStoreService();
         $uploadedSections = $knowledgeStore->retrieveRelevantSections($schoolCode, $message, 5);
-        $combinedSections = array_merge($uploadedSections, $knowledgeService->getKnowledgeSections($schoolCode));
+        $combinedSections = array_merge($uploadedSections, $repo->getKnowledgeSections($schoolCode));
 
         if ($resolvedAi['provider'] !== null) {
             try {
@@ -84,6 +85,19 @@ final class ChatController
                     $message
                 );
                 UsageService::logAiUsage($schoolCode, $resolvedAi['name'], $aiResult['model'], $aiResult['input_tokens'], $aiResult['output_tokens']);
+                $repo->recordChatInteraction(
+                    $schoolCode,
+                    $resolvedSessionId,
+                    is_string($originHeader) ? $originHeader : null,
+                    $message,
+                    $aiResult['answer'],
+                    $aiResult['sources'],
+                    (bool) $aiResult['answered'],
+                    $resolvedAi['name'],
+                    (string) $aiResult['model'],
+                    (int) $aiResult['input_tokens'],
+                    (int) $aiResult['output_tokens']
+                );
 
                 Response::json([
                     'success' => true,
@@ -108,7 +122,20 @@ final class ChatController
             Response::error('File analysis requires an active AI provider key in .env.', 503, 'AI_UNAVAILABLE');
         }
 
-        $fallback = $knowledgeService->answerDemoQuestion($schoolCode, $message);
+        $fallback = $repo->buildFallbackReply($schoolCode, $message, $schoolConfig);
+        $repo->recordChatInteraction(
+            $schoolCode,
+            $resolvedSessionId,
+            is_string($originHeader) ? $originHeader : null,
+            $message,
+            (string) $fallback['answer'],
+            (array) $fallback['sources'],
+            (bool) $fallback['answered'],
+            'fallback',
+            'faq',
+            0,
+            0
+        );
         Response::json([
             'success' => true,
             'data' => [

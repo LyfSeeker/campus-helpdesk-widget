@@ -11,18 +11,25 @@ use GjSchoolAi\Controllers\HealthController;
 use GjSchoolAi\Controllers\WidgetConfigController;
 use GjSchoolAi\Core\Request;
 use GjSchoolAi\Core\Router;
+use GjSchoolAi\Services\SchoolRepository;
 
 // CORS & Security Headers
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $allowedOriginsRaw = (string) Env::get('ALLOWED_ORIGINS', 'http://localhost:4200,http://127.0.0.1:4200');
 $allowedOrigins = array_map('trim', explode(',', $allowedOriginsRaw));
 
-if ($origin !== '' && (in_array($origin, $allowedOrigins, true) || Env::get('APP_ENV', 'local') === 'local')) {
+$isAllowedOrigin = $origin !== '' && (
+    in_array($origin, $allowedOrigins, true)
+    || Env::get('APP_ENV', 'local') === 'local'
+    || (new SchoolRepository())->isAllowedDomain($origin)
+);
+
+if ($isAllowedOrigin) {
     header("Access-Control-Allow-Origin: {$origin}");
     header('Vary: Origin');
 }
 header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-School-Code');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Admin-Key, X-School-Code');
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
 
