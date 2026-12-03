@@ -1,10 +1,13 @@
 import {
+  AfterViewInit,
   Component,
   ElementRef,
   HostListener,
   OnDestroy,
   OnInit,
+  QueryList,
   ViewChild,
+  ViewChildren,
   computed,
   signal,
 } from '@angular/core';
@@ -20,17 +23,29 @@ interface SchoolSearchEntry {
   keywords: string;
 }
 
-interface CampusFacilityItem {
+interface HeartPillar {
   id: string;
   num: string;
-  tabLabel: string;
-  category: string;
+  color: string;
   title: string;
   description: string;
-  meta: string;
-  highlights: string[];
+  imageUrl: string;
+}
+
+interface AcademicWing {
+  id: string;
+  title: string;
+  description: string;
+  links: { label: string; targetId: string }[];
   imageUrl: string;
   keywords: string;
+}
+
+interface CounterStat {
+  id: string;
+  target: number;
+  suffix: string;
+  label: string;
 }
 
 interface HeroSlide {
@@ -90,7 +105,7 @@ interface SchoolNotice {
 
           <nav class="nav-links" aria-label="Main Navigation">
             <a href="#about">About</a>
-            <a href="#admissions">Admissions</a>
+            <a href="#heart">Values</a>
             <a href="#facilities">Academics</a>
             <a href="#campus-life">Campus Life</a>
             <a href="#contact">Contact</a>
@@ -163,7 +178,7 @@ interface SchoolNotice {
         </div>
       </header>
 
-      <!-- Full-Bleed Hero with Clean Automatic School Video Slideshow -->
+      <!-- Landing Hero with Background School Video Slideshow -->
       <section id="about" class="hero">
         <div class="hero-media-layer" aria-hidden="true">
           @for (slide of heroSlides; track slide.id; let i = $index) {
@@ -214,12 +229,12 @@ interface SchoolNotice {
               </div>
               <div class="stat-divider" aria-hidden="true"></div>
               <div class="stat-item">
-                <strong>14 Routes</strong>
+                <strong>{{ heroBusCount() }} Routes</strong>
                 <span>District School Buses</span>
               </div>
               <div class="stat-divider" aria-hidden="true"></div>
               <div class="stat-item">
-                <strong>12,000+</strong>
+                <strong>{{ heroBookCount().toLocaleString('en-IN') }}+</strong>
                 <span>Library Volumes</span>
               </div>
             </div>
@@ -260,7 +275,7 @@ interface SchoolNotice {
         </div>
       </section>
 
-      <!-- School Marquee Ribbon -->
+      <!-- School Ticker Ribbon -->
       <div class="campus-ticker" aria-hidden="true">
         <div class="ticker-track">
           <span>CBSE Affiliation 930012</span><span class="ticker-sep">★</span>
@@ -276,77 +291,113 @@ interface SchoolNotice {
         </div>
       </div>
 
-      <!-- Creative Interactive Academics & Infrastructure Section -->
-      <section id="facilities" class="section academic-bg">
-        <div class="container">
-          <div class="section-head">
-            <div>
-              <div class="editorial-kicker">Academics &amp; Infrastructure</div>
-              <h2 class="section-title">Designed for Discovery, Discipline &amp; Growth</h2>
-            </div>
-            <p class="section-sub">
-              Explore our learning spaces, admissions process, transport network, and campus desk.
-            </p>
-          </div>
-
-          <!-- Numbered Interactive Spotlight Stage -->
-          <div class="spotlight-tabs" role="tablist" aria-label="Campus pillars">
-            @for (item of facilities; track item.id; let i = $index) {
-              <button
-                type="button"
-                role="tab"
-                class="spotlight-tab"
-                [class.tab-active]="activeFacilityIndex() === i"
-                [attr.aria-selected]="activeFacilityIndex() === i"
-                (click)="selectFacility(i)"
-              >
-                <span class="tab-num">{{ item.num }}</span>
-                <span>{{ item.tabLabel }}</span>
-              </button>
-            }
-          </div>
-
-          @if (activeFacility(); as current) {
-            <div class="spotlight-stage" [attr.data-active]="current.id">
-              <div class="spotlight-media">
-                <img [src]="current.imageUrl" [alt]="current.title" class="spotlight-img" />
-                <div class="spotlight-img-overlay">
-                  <span>{{ current.meta }}</span>
-                </div>
+      <!-- Section 1: Animated Count-Up Numbers Strip -->
+      <section #revealEl data-reveal="stats" id="stats-band" class="numbers-band">
+        <div class="container numbers-grid">
+          @for (stat of counterStats; track stat.id; let i = $index) {
+            <div
+              class="number-col reveal-item"
+              [class.is-visible]="visibleSections()['stats']"
+              [style.transitionDelay]="i * 90 + 'ms'"
+            >
+              <div class="number-value">
+                {{ statCounts()[stat.id].toLocaleString('en-IN') }}{{ stat.suffix }}
               </div>
-              <div class="spotlight-body">
-                <div class="spotlight-cat">{{ current.category }}</div>
-                <h3>{{ current.title }}</h3>
-                <p>{{ current.description }}</p>
-                <ul class="spotlight-points">
-                  @for (point of current.highlights; track point) {
-                    <li>{{ point }}</li>
-                  }
-                </ul>
-                <a href="#contact" class="spotlight-link">Connect with School Office →</a>
-              </div>
+              <div class="number-label">{{ stat.label }}</div>
             </div>
           }
+        </div>
+      </section>
 
-          <!-- Animated Real-Photography Bento Showcase -->
-          <div class="bento-grid">
-            @for (item of facilities; track item.id; let i = $index) {
+      <!-- Section 2: "A School with a BIG Heart" Style Interactive Pillars -->
+      <section #revealEl data-reveal="heart" id="heart" class="heart-section">
+        <div class="container heart-grid">
+          <div class="reveal-item" [class.is-visible]="visibleSections()['heart']">
+            <h2 class="heart-heading">
+              <span>Holistic Education</span>
+              <strong>with a BIG Heart</strong>
+            </h2>
+
+            <div class="pillar-list">
+              @for (pillar of heartPillars; track pillar.id; let i = $index) {
+                <button
+                  type="button"
+                  class="pillar-btn"
+                  [class.pillar-active]="activePillar() === i"
+                  (click)="selectPillar(i)"
+                >
+                  <span class="pillar-bar" [style.backgroundColor]="pillar.color"></span>
+                  <div class="pillar-text">
+                    <div class="pillar-num">{{ pillar.num }}</div>
+                    <div class="pillar-title">{{ pillar.title }}</div>
+                    @if (activePillar() === i) {
+                      <p class="pillar-desc">{{ pillar.description }}</p>
+                    }
+                  </div>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div
+            class="heart-photo-frame reveal-item delay-2"
+            [class.is-visible]="visibleSections()['heart']"
+          >
+            @for (pillar of heartPillars; track pillar.id; let i = $index) {
+              <img
+                [src]="pillar.imageUrl"
+                [alt]="pillar.title"
+                class="heart-photo"
+                [class.photo-active]="activePillar() === i"
+              />
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: Holistic Learning & Academics (4-Color Bar + Clean 4 Columns) -->
+      <section #revealEl data-reveal="academics" id="facilities" class="academics-section">
+        <div class="container">
+          <div
+            class="academics-head reveal-item"
+            [class.is-visible]="visibleSections()['academics']"
+          >
+            <div class="academics-kicker">HOLISTIC LEARNING</div>
+            <h2 class="academics-title">Nurturing Independent &amp; Future-Ready Thinkers</h2>
+          </div>
+
+          <!-- Signature 4-Color Spectrum Divider -->
+          <div
+            class="spectrum-bar reveal-item delay-1"
+            [class.is-visible]="visibleSections()['academics']"
+            aria-hidden="true"
+          >
+            <span class="seg-yellow"></span>
+            <span class="seg-red"></span>
+            <span class="seg-blue"></span>
+            <span class="seg-green"></span>
+          </div>
+
+          <div class="wings-grid">
+            @for (wing of academicWings; track wing.id; let i = $index) {
               <article
-                [id]="item.id"
-                class="photo-tile"
-                [class.tile-wide]="i === 0"
-                [class.tile-selected]="activeFacilityIndex() === i"
-                [class.section-highlight]="highlightedId() === item.id"
-                [style.animation-delay]="i * 70 + 'ms'"
-                (click)="selectFacility(i)"
+                [id]="wing.id"
+                class="wing-col reveal-item"
+                [class.is-visible]="visibleSections()['academics']"
+                [class.section-highlight]="highlightedId() === wing.id"
+                [style.transitionDelay]="i * 100 + 'ms'"
               >
-                <img [src]="item.imageUrl" [alt]="item.title" loading="lazy" />
-                <div class="tile-gold-bar"></div>
-                <div class="tile-scrim"></div>
-                <div class="tile-content">
-                  <span class="tile-meta">{{ item.num }} • {{ item.category }}</span>
-                  <h3>{{ item.title }}</h3>
-                  <p>{{ item.description }}</p>
+                <h3>{{ wing.title }}</h3>
+                <p>{{ wing.description }}</p>
+                <div class="wing-links">
+                  @for (lnk of wing.links; track lnk.label) {
+                    <a (click)="scrollToTarget(lnk.targetId)" href="javascript:void(0)">
+                      {{ lnk.label }} <span>↗</span>
+                    </a>
+                  }
+                </div>
+                <div class="wing-photo-wrap">
+                  <img [src]="wing.imageUrl" [alt]="wing.title" loading="lazy" />
                 </div>
               </article>
             }
@@ -354,25 +405,28 @@ interface SchoolNotice {
         </div>
       </section>
 
-      <!-- Campus Life Photo Gallery & Notice Board -->
+      <!-- Section 4: Campus Life Gallery, Transport, Office & Notice Board -->
       <section
+        #revealEl
+        data-reveal="campus"
         id="campus-life"
-        class="section campus-life-section"
+        class="campus-life-section"
         [class.section-highlight]="highlightedId() === 'campus-life'"
       >
         <div class="container">
-          <div class="section-head">
-            <div>
-              <div class="editorial-kicker">Campus Gallery &amp; Circulars</div>
-              <h2 class="section-title">Life at ABC Public School</h2>
-            </div>
-            <p class="section-sub">
-              Everyday moments across classrooms, laboratories, reading halls, and sports courts.
-            </p>
+          <div
+            class="academics-head reveal-item"
+            [class.is-visible]="visibleSections()['campus']"
+          >
+            <div class="academics-kicker">CAMPUS LIFE &amp; CIRCULARS</div>
+            <h2 class="academics-title">Around the Irinjalakuda Campus</h2>
           </div>
 
           <div class="campus-split">
-            <div class="gallery-grid">
+            <div
+              class="gallery-grid reveal-item delay-1"
+              [class.is-visible]="visibleSections()['campus']"
+            >
               @for (photo of campusGallery; track photo.id) {
                 <figure class="gallery-card">
                   <div class="gallery-img-wrap">
@@ -386,27 +440,40 @@ interface SchoolNotice {
               }
             </div>
 
-            <aside
-              id="notices"
-              class="notice-board"
-              [class.section-highlight]="highlightedId() === 'notices'"
-            >
-              <div class="notice-head">
-                <span class="notice-kicker">Official Circulars</span>
+            <div class="side-stack reveal-item delay-2" [class.is-visible]="visibleSections()['campus']">
+              <aside
+                id="notices"
+                class="notice-board"
+                [class.section-highlight]="highlightedId() === 'notices'"
+              >
+                <div class="notice-kicker">Official Circulars</div>
                 <h3>School Notice Board</h3>
-              </div>
-              <ul class="notice-list">
-                @for (notice of schoolNotices; track notice.title) {
-                  <li>
-                    <div class="notice-meta">
-                      <span>{{ notice.date }}</span>
-                      <span>{{ notice.department }}</span>
-                    </div>
-                    <p>{{ notice.title }}</p>
-                  </li>
-                }
-              </ul>
-            </aside>
+                <ul class="notice-list">
+                  @for (notice of schoolNotices; track notice.title) {
+                    <li>
+                      <div class="notice-meta">
+                        <span>{{ notice.date }}</span>
+                        <span>{{ notice.department }}</span>
+                      </div>
+                      <p>{{ notice.title }}</p>
+                    </li>
+                  }
+                </ul>
+              </aside>
+
+              <aside
+                id="office"
+                class="office-desk"
+                [class.section-highlight]="highlightedId() === 'office'"
+              >
+                <div class="notice-kicker">Transport &amp; Helpdesk</div>
+                <h3>Parent Office &amp; Bus Network</h3>
+                <p id="transport" [class.section-highlight]="highlightedId() === 'transport'">
+                  14 buses serve Irinjalakuda, Chalakudy, Kodungallur, Mala &amp; Thrissur town.
+                  Campus desk is open Mon–Sat, 8:30 AM – 4:00 PM at +91 480 282 5678.
+                </p>
+              </aside>
+            </div>
           </div>
         </div>
       </section>
@@ -437,13 +504,13 @@ interface SchoolNotice {
     `
       /* Normal Website Search */
       .site-search { position: relative; width: 265px; flex-shrink: 0; }
-      .search-bar { display: flex; align-items: center; gap: 8px; background: #f4f1ea; border: 1px solid #d6cfc1; border-radius: 999px; padding: 6px 12px; }
+      .search-bar { display: flex; align-items: center; gap: 8px; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 999px; padding: 6px 12px; }
       .search-bar:focus-within { background: #fff; border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14); }
       .search-icon { width: 15px; height: 15px; color: #64748b; flex-shrink: 0; }
       .search-input { border: 0; background: transparent; outline: none; width: 100%; font-size: 13.25px; color: #0f172a; font-family: inherit; }
       .search-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
-      .search-clear { border: 0; background: #e2dcd0; color: #334155; width: 18px; height: 18px; border-radius: 50%; font-size: 13px; cursor: pointer; display: grid; place-items: center; padding: 0; }
-      .search-dropdown { position: absolute; top: calc(100% + 8px); right: 0; width: min(360px, 90vw); background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 18px 38px rgba(15, 23, 42, 0.16); overflow: hidden; z-index: 40; }
+      .search-clear { border: 0; background: #e5e7eb; color: #334155; width: 18px; height: 18px; border-radius: 50%; font-size: 13px; cursor: pointer; display: grid; place-items: center; padding: 0; }
+      .search-dropdown { position: absolute; top: calc(100% + 8px); right: 0; width: min(360px, 90vw); background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 18px 38px rgba(15, 23, 42, 0.16); overflow: hidden; z-index: 40; }
       .dropdown-meta { padding: 8px 14px; font-size: 11px; font-weight: 700; color: #64748b; background: #f8fafc; border-bottom: 1px solid #e2e8f0; text-transform: uppercase; }
       .search-item { width: 100%; text-align: left; border: 0; border-bottom: 1px solid #f1f5f9; background: #fff; padding: 11px 14px; cursor: pointer; display: block; font-family: inherit; }
       .search-item:hover { background: #eff6ff; }
@@ -453,7 +520,7 @@ interface SchoolNotice {
       .search-empty { padding: 16px 14px; font-size: 13px; color: #334155; display: flex; flex-direction: column; gap: 4px; }
       .search-empty span { font-size: 12px; color: #64748b; }
 
-      /* Hero Video Slideshow */
+      /* Landing Hero */
       .hero { position: relative; overflow: hidden; padding: 66px 0; background: #0b1d45; color: #fff; }
       .hero-media-layer { position: absolute; inset: 0; z-index: 0; }
       .hero-slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1s ease; }
@@ -473,10 +540,9 @@ interface SchoolNotice {
       .btn-primary:hover { background: #fbbf24; transform: translateY(-2px); }
       .btn-secondary { background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255, 255, 255, 0.35); }
       .btn-secondary:hover { background: rgba(255, 255, 255, 0.22); transform: translateY(-2px); }
-
       .hero-stats { margin-top: 26px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.2); display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
       .stat-item { display: flex; flex-direction: column; }
-      .stat-item strong { font-size: 17px; color: #fff; }
+      .stat-item strong { font-size: 17px; color: #fff; font-variant-numeric: tabular-nums; }
       .stat-item span { font-size: 12px; color: #cbd5e1; }
       .stat-divider { width: 1px; height: 28px; background: rgba(255, 255, 255, 0.25); }
 
@@ -490,81 +556,101 @@ interface SchoolNotice {
       .snapshot-row dt { font-weight: 600; color: #0b1d45; }
       .snapshot-row dd { margin: 0; color: #475569; }
 
-      /* Academics & Infrastructure Creative Section */
-      .section { padding: 56px 0; }
-      .academic-bg { background: linear-gradient(180deg, #fbf8f1 0%, #f5efe2 100%); border-bottom: 1px solid #e6decb; }
-      .campus-life-section { background: #f3efe6; }
-      .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 24px; flex-wrap: wrap; }
-      .editorial-kicker { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #b45309; margin-bottom: 4px; }
-      .section-title { margin: 0; font-size: 27px; letter-spacing: -0.02em; color: #0b1d45; }
-      .section-sub { margin: 0; max-width: 420px; font-size: 14px; line-height: 1.55; color: #475569; }
+      /* Count-Up School Numbers Strip */
+      .numbers-band { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 42px 0; }
+      .numbers-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; text-align: center; }
+      .number-col { padding: 8px 12px; border-right: 1px solid #e5e7eb; }
+      .number-col:last-child { border-right: 0; }
+      .number-value { font-size: 38px; font-weight: 800; letter-spacing: -0.03em; color: #0b1d45; font-variant-numeric: tabular-nums; line-height: 1.1; }
+      .number-label { margin-top: 6px; font-size: 13px; font-weight: 500; color: #475569; }
 
-      /* Interactive Spotlight Stage */
-      .spotlight-tabs { display: flex; gap: 8px; border-bottom: 2px solid #e5dccb; margin-bottom: 22px; overflow-x: auto; }
-      .spotlight-tab { border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; background: transparent; padding: 10px 14px; font-family: inherit; font-size: 13.5px; font-weight: 600; color: #475569; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; transition: color 0.18s, border-color 0.18s; }
-      .spotlight-tab:hover { color: #0b1d45; }
-      .spotlight-tab.tab-active { color: #0b1d45; border-bottom-color: #d97706; }
-      .tab-num { font-size: 11px; color: #b45309; font-weight: 700; }
+      /* Bis-Style Heart Section */
+      .heart-section { background: #f8f8f6; padding: 72px 0; }
+      .heart-grid { display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 52px; align-items: center; }
+      .heart-heading { margin: 0 0 30px; font-size: 38px; line-height: 1.14; color: #1e293b; letter-spacing: -0.02em; }
+      .heart-heading span { display: block; font-weight: 400; color: #334155; }
+      .heart-heading strong { display: block; font-weight: 800; color: #0b1d45; }
+      .pillar-list { display: flex; flex-direction: column; gap: 20px; }
+      .pillar-btn { width: 100%; border: 0; background: transparent; padding: 4px 0; text-align: left; display: flex; align-items: stretch; gap: 18px; cursor: pointer; font-family: inherit; }
+      .pillar-bar { width: 5px; border-radius: 3px; flex-shrink: 0; opacity: 0.72; transition: opacity 0.2s, transform 0.2s; }
+      .pillar-btn.pillar-active .pillar-bar, .pillar-btn:hover .pillar-bar { opacity: 1; transform: scaleY(1.04); }
+      .pillar-num { font-size: 22px; font-weight: 300; color: #475569; line-height: 1; margin-bottom: 4px; }
+      .pillar-title { font-size: 17px; font-weight: 700; color: #1e293b; }
+      .pillar-desc { margin: 8px 0 0; font-size: 14px; line-height: 1.6; color: #475569; animation: fadeUpIn 0.32s ease; }
 
-      .spotlight-stage { display: grid; grid-template-columns: 1.08fr 1fr; background: #fff; border: 1px solid #e5dccb; border-radius: 16px; overflow: hidden; box-shadow: 0 14px 34px rgba(11, 29, 69, 0.08); margin-bottom: 28px; animation: fadeUpIn 0.35s ease; }
-      .spotlight-media { position: relative; min-height: 310px; overflow: hidden; background: #0b1d45; }
-      .spotlight-img { width: 100%; height: 100%; object-fit: cover; display: block; animation: softZoom 10s ease-in-out infinite alternate; }
-      .spotlight-img-overlay { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 20px; background: linear-gradient(transparent, rgba(11, 29, 69, 0.85)); color: #fef3c7; font-size: 12.5px; font-weight: 600; }
-      .spotlight-body { padding: 28px 30px; display: flex; flex-direction: column; justify-content: center; }
-      .spotlight-cat { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #b45309; margin-bottom: 6px; }
-      .spotlight-body h3 { margin: 0 0 10px; font-size: 23px; color: #0b1d45; }
-      .spotlight-body p { margin: 0 0 16px; font-size: 14.5px; line-height: 1.65; color: #475569; }
-      .spotlight-points { margin: 0 0 18px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 13.5px; color: #1e293b; }
-      .spotlight-points li::before { content: "— "; color: #d97706; font-weight: 700; }
-      .spotlight-link { font-size: 13.5px; font-weight: 700; color: #1d4ed8; text-decoration: none; align-self: flex-start; }
-      .spotlight-link:hover { text-decoration: underline; }
+      .heart-photo-frame { position: relative; height: 430px; overflow: hidden; border-radius: 6px; background: #e2e8f0; box-shadow: 0 18px 42px rgba(15, 23, 42, 0.1); }
+      .heart-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.03); transition: opacity 0.55s ease, transform 0.8s ease; }
+      .heart-photo.photo-active { opacity: 1; transform: scale(1); }
 
-      /* Asymmetric Photo Bento Mosaic */
-      .bento-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-      .photo-tile { position: relative; height: 240px; border-radius: 14px; overflow: hidden; cursor: pointer; background: #0b1d45; animation: fadeUpIn 0.55s ease both; box-shadow: 0 8px 22px rgba(11, 29, 69, 0.1); transition: transform 0.25s ease, box-shadow 0.25s ease; }
-      .photo-tile.tile-wide { grid-column: span 2; }
-      .photo-tile:hover { transform: translateY(-4px); box-shadow: 0 16px 32px rgba(11, 29, 69, 0.18); }
-      .photo-tile.tile-selected { outline: 3px solid #f59e0b; outline-offset: 2px; }
-      .photo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.55s ease; }
-      .photo-tile:hover img { transform: scale(1.07); }
-      .tile-gold-bar { position: absolute; top: 0; left: 0; height: 3.5px; width: 0; background: #f59e0b; z-index: 3; transition: width 0.35s ease; }
-      .photo-tile:hover .tile-gold-bar, .photo-tile.tile-selected .tile-gold-bar { width: 100%; }
-      .tile-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 29, 69, 0.15) 20%, rgba(11, 29, 69, 0.9) 100%); z-index: 1; }
-      .tile-content { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 20px; z-index: 2; color: #fff; }
-      .tile-meta { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #fcd34d; margin-bottom: 4px; }
-      .tile-content h3 { margin: 0 0 5px; font-size: 17.5px; color: #fff; }
-      .tile-content p { margin: 0; font-size: 12.75px; line-height: 1.45; color: #e2e8f0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      /* Holistic Learning 4-Color Bar Section */
+      .academics-section { background: #fff; padding: 72px 0; }
+      .academics-head { margin-bottom: 24px; }
+      .academics-kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #475569; margin-bottom: 8px; }
+      .academics-title { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; color: #111827; }
 
-      /* Gallery & Notice Board */
-      .campus-split { display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 22px; align-items: start; }
+      .spectrum-bar { display: grid; grid-template-columns: repeat(4, 1fr); height: 6px; width: 100%; margin-bottom: 28px; }
+      .seg-yellow { background: #eab308; }
+      .seg-red { background: #dc2626; }
+      .seg-blue { background: #1e3a8a; }
+      .seg-green { background: #059669; }
+
+      .wings-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; }
+      .wing-col { display: flex; flex-direction: column; }
+      .wing-col h3 { margin: 0 0 10px; font-size: 18px; font-weight: 600; color: #111827; line-height: 1.3; }
+      .wing-col p { margin: 0 0 14px; font-size: 13.75px; line-height: 1.58; color: #4b5563; flex: 1 0 auto; }
+      .wing-links { display: flex; flex-direction: column; gap: 5px; margin-bottom: 18px; }
+      .wing-links a { font-size: 13.5px; font-weight: 600; color: #059669; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+      .wing-links a:hover { color: #047857; text-decoration: underline; }
+      .wing-photo-wrap { height: 172px; overflow: hidden; border-radius: 4px; background: #f1f5f9; }
+      .wing-photo-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s ease; }
+      .wing-col:hover .wing-photo-wrap img { transform: scale(1.06); }
+
+      /* Campus Life & Notice Board */
+      .campus-life-section { background: #f8f7f3; padding: 68px 0; border-top: 1px solid #e5e7eb; }
+      .campus-split { display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 24px; align-items: start; }
       .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-      .gallery-card { margin: 0; background: #fff; border: 1px solid #e5dccb; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05); transition: transform 0.2s; }
+      .gallery-card { margin: 0; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; overflow: hidden; transition: transform 0.25s ease; }
       .gallery-card:hover { transform: translateY(-3px); }
-      .gallery-img-wrap { overflow: hidden; height: 172px; }
+      .gallery-img-wrap { overflow: hidden; height: 168px; }
       .gallery-card img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.45s ease; }
-      .gallery-card:hover img { transform: scale(1.06); }
+      .gallery-card:hover img { transform: scale(1.05); }
       .gallery-card figcaption { padding: 11px 14px; display: flex; flex-direction: column; gap: 2px; }
       .gallery-card strong { font-size: 14px; color: #0b1d45; }
       .gallery-card span { font-size: 12px; color: #64748b; }
 
-      .section-highlight { outline: 3px solid #1d4ed8 !important; outline-offset: 2px; }
+      .side-stack { display: flex; flex-direction: column; gap: 18px; }
+      .notice-board, .office-desk { background: #fff; border: 1px solid #e5e7eb; border-top: 4px solid #0b1d45; border-radius: 6px; padding: 20px; }
+      .office-desk { border-top-color: #eab308; }
+      .notice-kicker { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #b45309; letter-spacing: 0.08em; }
+      .notice-board h3, .office-desk h3 { margin: 4px 0 12px; font-size: 18px; color: #0b1d45; }
+      .office-desk p { margin: 0; font-size: 13.75px; line-height: 1.6; color: #475569; }
+      .notice-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+      .notice-list li { padding-left: 12px; border-left: 3px solid #eab308; transition: transform 0.15s; }
+      .notice-list li:hover { transform: translateX(3px); }
+      .notice-meta { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: #1d4ed8; margin-bottom: 2px; }
+      .notice-list p { margin: 0; font-size: 13.25px; line-height: 1.45; color: #1e293b; }
+
+      .section-highlight { outline: 3px solid #1d4ed8 !important; outline-offset: 3px; }
 
       @media (max-width: 960px) {
-        .hero-grid, .spotlight-stage, .bento-grid, .campus-split { grid-template-columns: 1fr; }
-        .photo-tile.tile-wide { grid-column: auto; }
+        .hero-grid, .heart-grid, .campus-split, .wings-grid { grid-template-columns: 1fr; }
+        .numbers-grid { grid-template-columns: repeat(2, 1fr); }
+        .number-col { border-right: 0; border-bottom: 1px solid #e5e7eb; padding-bottom: 14px; }
+        .heart-photo-frame { height: 320px; }
         .hero h1 { font-size: 29px; }
       }
 
       @media (max-width: 600px) {
         .site-search { width: 100%; order: 3; }
-        .gallery-grid, .snapshot-row { grid-template-columns: 1fr; }
+        .gallery-grid, .snapshot-row, .numbers-grid { grid-template-columns: 1fr; }
         .search-dropdown { left: 0; right: 0; width: 100%; }
       }
     `,
   ],
 })
-export class DemoSchoolComponent implements OnInit, OnDestroy {
+export class DemoSchoolComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('searchWrapper') searchWrapper?: ElementRef<HTMLElement>;
+  @ViewChildren('revealEl') revealElements?: QueryList<ElementRef<HTMLElement>>;
 
   readonly heroSlides: HeroSlide[] = [
     {
@@ -589,114 +675,104 @@ export class DemoSchoolComponent implements OnInit, OnDestroy {
     },
   ];
 
-  readonly facilities: CampusFacilityItem[] = [
+  readonly counterStats: CounterStat[] = [
+    { id: 'years', target: 22, suffix: '+', label: 'Years in Thrissur Since 2004' },
+    { id: 'students', target: 1450, suffix: '+', label: 'Students Enrolled (KG – XII)' },
+    { id: 'books', target: 12000, suffix: '+', label: 'Volumes in Central Library' },
+    { id: 'buses', target: 14, suffix: '', label: 'GPS Campus Bus Routes' },
+  ];
+
+  readonly heartPillars: HeartPillar[] = [
+    {
+      id: 'child',
+      num: '01',
+      color: '#eab308',
+      title: 'Child at the Centre',
+      description:
+        'Creating a warm Kindergarten through Senior Secondary environment where every student is known, guided personally, and encouraged to ask questions.',
+      imageUrl: '/assets/photo-early-years.jpg',
+    },
+    {
+      id: 'community',
+      num: '02',
+      color: '#dc2626',
+      title: 'Rooted Community & Faculty',
+      description:
+        'Committed CBSE faculty mentoring young learners across Irinjalakuda, Chalakudy, Kodungallur & Thrissur with strong values and discipline.',
+      imageUrl: '/assets/photo-india-students.jpg',
+    },
+    {
+      id: 'discovery',
+      num: '03',
+      color: '#1e3a8a',
+      title: 'Hands-On Science & Inquiry',
+      description:
+        'Learning through experimentation in Physics, Chemistry, Biology, Computer Science, and Robotics laboratories rather than rote memorization.',
+      imageUrl: '/assets/photo-lab.jpg',
+    },
+    {
+      id: 'safe-travel',
+      num: '04',
+      color: '#059669',
+      title: 'Safe Travel & Daily Care',
+      description:
+        '14 GPS-tracked school buses with trained attendants and an on-campus infirmary team looking after every child from doorstep to classroom.',
+      imageUrl: '/assets/photo-bus.jpg',
+    },
+  ];
+
+  readonly academicWings: AcademicWing[] = [
     {
       id: 'admissions',
-      num: '01',
-      tabLabel: 'Admissions',
-      category: 'Admissions 2026–27',
-      title: 'Admissions Open from Nursery to Class IX & Class XI',
+      title: 'Foundation & Primary Years',
       description:
-        'Applications open in January at our Irinjalakuda campus office for the upcoming academic year across Foundation, Preparatory, Middle, Secondary & Senior Secondary wings.',
-      meta: 'Koodalmanikyam Road Campus • Applications Open January',
-      highlights: [
-        'Required: Birth certificate, previous report card, passport photographs',
-        'Transfer Certificate required for Class II onwards',
-        'Campus admission desk open Mon–Sat, 8:30 AM – 4:00 PM',
+        'Play-way Kindergarten and strong Primary foundation in Languages, Numeracy & Environmental Studies. Applications open every January.',
+      links: [
+        { label: 'Admissions 2026–27', targetId: 'office' },
+        { label: 'Kindergarten Timings', targetId: 'timings' },
       ],
-      imageUrl: '/assets/photo-admissions.jpg',
+      imageUrl: '/assets/photo-early-years.jpg',
       keywords:
-        'admission apply registration january nursery kg class 1 9 11 birth certificate tc transfer certificate report card photo',
-    },
-    {
-      id: 'labs',
-      num: '02',
-      tabLabel: 'Science & Labs',
-      category: 'STEM & Innovation',
-      title: 'Physics, Chemistry, Biology & Robotics Laboratories',
-      description:
-        'Dedicated subject laboratories paired with two Computer & Robotics innovation labs designed for hands-on experimentation and practical CBSE board readiness.',
-      meta: 'Dedicated Practical Labs & Two Computer Innovation Labs',
-      highlights: [
-        'Full Physics, Chemistry & Biology practical benches with safety supervision',
-        'Dual Computer Science & Robotics coding workstations',
-        'Interactive smart displays across Primary through Class XII classrooms',
-      ],
-      imageUrl: '/assets/photo-lab.jpg',
-      keywords:
-        'stem science lab physics chemistry biology computer robotics innovation smart classroom technology',
-    },
-    {
-      id: 'sports',
-      num: '03',
-      tabLabel: 'Sports & Library',
-      category: 'Library & Athletics',
-      title: '12,000+ Volume Library, Outdoor Courts & Auditorium',
-      description:
-        'Spacious central reading hall alongside outdoor basketball courts, full-size football ground, indoor multi-purpose auditorium, and trained medical infirmary.',
-      meta: 'Central Reading Room • Football Ground & Basketball Court',
-      highlights: [
-        '12,000+ fiction, reference & competitive exam titles',
-        'Outdoor basketball court and full-size football field',
-        'Indoor cultural auditorium and full-time infirmary support',
-      ],
-      imageUrl: '/assets/real-sports.jpg',
-      keywords:
-        'library books reading sports football basketball auditorium infirmary medical clinic playground',
-    },
-    {
-      id: 'transport',
-      num: '04',
-      tabLabel: 'Bus Routes',
-      category: 'Campus Transport',
-      title: '14 School Buses Serving Thrissur District',
-      description:
-        'Safe daily campus transport with trained attendants covering Irinjalakuda town, Chalakudy, Kodungallur, Mala, and Thrissur corridors.',
-      meta: '14 GPS-Tracked Bus Routes • Trained Attendants',
-      highlights: [
-        'Dedicated pickup/drop routes across Chalakudy & Kodungallur',
-        'Coverage spanning Irinjalakuda, Mala & Thrissur routes',
-        'GPS tracking and trained route attendants aboard every bus',
-      ],
-      imageUrl: '/assets/photo-bus.jpg',
-      keywords:
-        'bus transport route chalakudy kodungallur mala irinjalakuda thrissur pickup drop fees',
+        'admission apply registration january nursery kg class 1 primary birth certificate tc report card',
     },
     {
       id: 'curriculum',
-      num: '05',
-      tabLabel: 'CBSE Curriculum',
-      category: 'Academics',
-      title: 'CBSE Affiliation 930012 • KG to Class XII Streams',
+      title: 'Middle & Senior Secondary',
       description:
-        'Structured NCERT-aligned academics combining strong foundational literacy, Languages including Malayalam & English, Science, Mathematics, and Senior Secondary Science & Commerce streams.',
-      meta: 'NCERT Aligned • Science & Commerce Senior Secondary',
-      highlights: [
-        'Kindergarten timings: 9:00 AM – 12:45 PM (Mon–Fri)',
-        'Regular classes I–XII: 8:45 AM – 3:15 PM (Mon–Fri)',
-        'Senior Secondary Science & Commerce board pathways',
+        'CBSE Affiliation No. 930012 delivering NCERT Science & Commerce pathways from Class VI to Class XII with dedicated board guidance.',
+      links: [
+        { label: 'CBSE Affiliation 930012', targetId: 'office' },
+        { label: 'School Schedule', targetId: 'timings' },
       ],
       imageUrl: '/assets/photo-books.jpg',
       keywords:
-        'cbse syllabus ncert affiliation 930012 kindergarten primary secondary senior science commerce fee scholarship',
+        'cbse syllabus ncert affiliation 930012 middle secondary senior science commerce fee',
     },
     {
-      id: 'office',
-      num: '06',
-      tabLabel: 'Classrooms & Desk',
-      category: 'Campus Office & Faculty',
-      title: 'Classrooms, Faculty Guidance & Parent Helpdesk',
+      id: 'labs',
+      title: 'STEM & Innovation Labs',
       description:
-        'Bright, ventilated classrooms led by experienced teachers, backed by a responsive Koodalmanikyam Road administrative office for fees, TC, and parent enquiries.',
-      meta: '+91 480 282 5678 • info@abcpublicschool.edu.in',
-      highlights: [
-        'Direct office desk hours: Mon–Sat, 8:30 AM – 4:00 PM',
-        'Fee structure enquiries, bus passes & transfer certificates',
-        'Scheduled parent-teacher academic progress consultations',
+        'Interactive digital classrooms paired with Physics, Chemistry, Biology laboratories and two Computer & Robotics innovation spaces.',
+      links: [
+        { label: 'Science Laboratories', targetId: 'campus-life' },
+        { label: 'Upcoming Exhibitions', targetId: 'notices' },
       ],
-      imageUrl: '/assets/real-classroom.jpg',
+      imageUrl: '/assets/photo-lab.jpg',
       keywords:
-        'office desk phone contact email address koodalmanikyam road fee structure hours appointment classroom',
+        'stem science lab physics chemistry biology computer robotics smart classroom',
+    },
+    {
+      id: 'sports',
+      title: 'Sports, Library & Auditorium',
+      description:
+        '12,000+ book reading hall, outdoor basketball court, full-size football ground, indoor auditorium, and trained medical infirmary.',
+      links: [
+        { label: '12,000+ Volume Library', targetId: 'campus-life' },
+        { label: '14 Bus Routes', targetId: 'transport' },
+      ],
+      imageUrl: '/assets/real-sports.jpg',
+      keywords:
+        'library books reading sports football basketball auditorium infirmary bus transport',
     },
   ];
 
@@ -704,26 +780,26 @@ export class DemoSchoolComponent implements OnInit, OnDestroy {
     {
       id: 'library-hall',
       title: 'Central Reading Hall',
-      subtitle: '12,000+ Volumes & Quiet Study Tables',
+      subtitle: '12,000+ Volumes & Study Desks',
       imageUrl: '/assets/photo-studyhall.jpg',
     },
     {
       id: 'classrooms',
       title: 'Bright School Classrooms',
-      subtitle: 'Engaging Student Spaces, KG – Class XII',
+      subtitle: 'Learning Spaces for KG – Class XII',
       imageUrl: '/assets/real-classroom.jpg',
     },
     {
-      id: 'stem-lab',
-      title: 'Chemistry & Science Lab',
-      subtitle: 'Hands-on Practical Sessions',
-      imageUrl: '/assets/photo-lab.jpg',
+      id: 'student-life',
+      title: 'Students & Mentors',
+      subtitle: 'Thrissur District Community Since 2004',
+      imageUrl: '/assets/photo-india-students.jpg',
     },
     {
-      id: 'sports-grounds',
-      title: 'Sports Courts & Ground',
-      subtitle: 'Basketball, Football & Outdoor Athletics',
-      imageUrl: '/assets/real-sports.jpg',
+      id: 'school-buses',
+      title: 'District Transport Network',
+      subtitle: '14 Routes Across Irinjalakuda & Chalakudy',
+      imageUrl: '/assets/photo-bus.jpg',
     },
   ];
 
@@ -746,68 +822,83 @@ export class DemoSchoolComponent implements OnInit, OnDestroy {
     {
       date: 'Activities',
       department: 'Clubs & Sports',
-      title: 'Student registrations open for Science Exhibition, Robotics Club & Sports Trials.',
+      title: 'Registrations open for Science Exhibition, Robotics Club & Sports Trials.',
     },
   ];
 
   private readonly searchableEntries: SchoolSearchEntry[] = [
-    ...this.facilities.map((item) => ({
-      id: item.id,
-      targetId: item.id,
-      category: item.tabLabel,
-      title: item.title,
-      summary: item.description,
-      keywords: item.keywords,
+    ...this.academicWings.map((w) => ({
+      id: w.id,
+      targetId: w.id,
+      category: 'Academics',
+      title: w.title,
+      summary: w.description,
+      keywords: w.keywords,
     })),
+    {
+      id: 'transport',
+      targetId: 'transport',
+      category: 'Transport',
+      title: '14 GPS School Bus Routes',
+      summary:
+        'Buses serve Irinjalakuda, Chalakudy, Kodungallur, Mala & Thrissur town with trained attendants.',
+      keywords: 'bus transport route chalakudy kodungallur mala thrissur irinjalakuda',
+    },
+    {
+      id: 'office',
+      targetId: 'office',
+      category: 'Office',
+      title: 'Parent Helpdesk & Office Hours',
+      summary: 'Open Mon–Sat, 8:30 AM – 4:00 PM on Koodalmanikyam Road • +91 480 282 5678.',
+      keywords: 'office fee tc transfer certificate contact hours appointment',
+    },
     {
       id: 'timings',
       targetId: 'timings',
       category: 'Timings',
       title: 'School & Kindergarten Timings',
       summary:
-        'Regular classes run 8:45 AM – 3:15 PM (Mon–Fri); Kindergarten runs 9:00 AM – 12:45 PM; Office hours 8:30 AM – 4:00 PM.',
-      keywords: 'timing schedule hours bell monday friday saturday kindergarten morning',
+        'Regular classes 8:45 AM – 3:15 PM (Mon–Fri); Kindergarten 9:00 AM – 12:45 PM.',
+      keywords: 'timing schedule hours bell morning kindergarten',
     },
     {
       id: 'notices',
       targetId: 'notices',
       category: 'Notices',
       title: 'School Notice Board & Circulars',
-      summary:
-        'Admissions 2026–27 forms, bus pass renewals, Science Exhibition, Robotics Club & Sports Trials.',
-      keywords: 'notice circular event announcement exhibition club sports',
+      summary: 'Admissions 2026–27 forms, bus passes, Science Exhibition & Sports Trials.',
+      keywords: 'notice circular event exhibition club sports',
     },
     {
-      id: 'campus-life',
-      targetId: 'campus-life',
-      category: 'Gallery',
-      title: 'Life at ABC Public School Gallery',
-      summary:
-        'View photos of our reading hall, classrooms, science laboratory, and sports courts.',
-      keywords: 'photo gallery images campus classroom library lab playground',
-    },
-    {
-      id: 'contact-footer',
+      id: 'contact',
       targetId: 'contact',
       category: 'Contact',
-      title: 'Campus Address & Phone',
+      title: 'Campus Address & Email',
       summary:
-        'Koodalmanikyam Road, Irinjalakuda, Thrissur, Kerala 680121 • +91 480 282 5678 • info@abcpublicschool.edu.in',
-      keywords: 'address location map pin 680121 phone number email contact irinjalakuda',
+        'Koodalmanikyam Road, Irinjalakuda, Thrissur, Kerala 680121 • info@abcpublicschool.edu.in',
+      keywords: 'address location 680121 phone email irinjalakuda',
     },
   ];
 
   readonly activeSlide = signal(0);
-  readonly activeFacilityIndex = signal(0);
+  readonly activePillar = signal(0);
   readonly failedVideos = signal<Record<string, boolean>>({});
   readonly searchQuery = signal('');
   readonly searchOpen = signal(false);
   readonly highlightedId = signal<string | null>(null);
+  readonly visibleSections = signal<Record<string, boolean>>({});
+  readonly statCounts = signal<Record<string, number>>({
+    years: 0,
+    students: 0,
+    books: 0,
+    buses: 0,
+  });
+  readonly heroBusCount = signal(0);
+  readonly heroBookCount = signal(0);
 
-  readonly activeFacility = computed(
-    () => this.facilities[this.activeFacilityIndex()] ?? this.facilities[0]
-  );
-
+  private statsAnimated = false;
+  private observer: IntersectionObserver | null = null;
+  private rafIds: number[] = [];
   private highlightTimer: ReturnType<typeof setTimeout> | null = null;
   private slideshowTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -817,7 +908,6 @@ export class DemoSchoolComponent implements OnInit, OnDestroy {
       return [];
     }
     const terms = raw.split(/\s+/).filter((t) => t.length > 0);
-
     return this.searchableEntries
       .map((entry) => {
         const haystack =
@@ -825,8 +915,8 @@ export class DemoSchoolComponent implements OnInit, OnDestroy {
         if (!terms.every((term) => haystack.includes(term))) {
           return null;
         }
-        const titleBoost = entry.title.toLowerCase().includes(raw) ? 2 : 0;
-        return { entry, score: titleBoost + 1 };
+        const boost = entry.title.toLowerCase().includes(raw) ? 2 : 0;
+        return { entry, score: boost + 1 };
       })
       .filter((item): item is { entry: SchoolSearchEntry; score: number } => item !== null)
       .sort((a, b) => b.score - a.score)
@@ -837,12 +927,76 @@ export class DemoSchoolComponent implements OnInit, OnDestroy {
     this.slideshowTimer = setInterval(() => {
       this.activeSlide.update((idx) => (idx + 1) % this.heroSlides.length);
     }, 7500);
+
+    // Animate hero stat numbers softly on first paint
+    this.animateNumber(14, 900, (val) => this.heroBusCount.set(val));
+    this.animateNumber(12000, 1200, (val) => this.heroBookCount.set(val));
   }
 
-  selectFacility(index: number): void {
-    if (index >= 0 && index < this.facilities.length) {
-      this.activeFacilityIndex.set(index);
+  ngAfterViewInit(): void {
+    if (typeof IntersectionObserver === 'undefined') {
+      this.revealAllSections();
+      this.triggerStatsCountUp();
+      return;
     }
+
+    this.observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) {
+            continue;
+          }
+          const key = (entry.target as HTMLElement).dataset['reveal'];
+          if (key) {
+            this.visibleSections.update((prev) => ({ ...prev, [key]: true }));
+            if (key === 'stats' && !this.statsAnimated) {
+              this.triggerStatsCountUp();
+            }
+          }
+          this.observer?.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.14 }
+    );
+
+    this.revealElements?.forEach((ref) => {
+      this.observer?.observe(ref.nativeElement);
+    });
+  }
+
+  private revealAllSections(): void {
+    this.visibleSections.set({ stats: true, heart: true, academics: true, campus: true });
+  }
+
+  private triggerStatsCountUp(): void {
+    if (this.statsAnimated) {
+      return;
+    }
+    this.statsAnimated = true;
+    for (const stat of this.counterStats) {
+      this.animateNumber(stat.target, 1400, (val) => {
+        this.statCounts.update((prev) => ({ ...prev, [stat.id]: val }));
+      });
+    }
+  }
+
+  private animateNumber(target: number, durationMs: number, onTick: (val: number) => void): void {
+    const start = performance.now();
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      onTick(Math.round(eased * target));
+      if (progress < 1) {
+        const id = requestAnimationFrame(step);
+        this.rafIds.push(id);
+      }
+    };
+    const id = requestAnimationFrame(step);
+    this.rafIds.push(id);
+  }
+
+  selectPillar(index: number): void {
+    this.activePillar.set(index);
   }
 
   markVideoFailed(slideId: string): void {
@@ -878,12 +1032,15 @@ export class DemoSchoolComponent implements OnInit, OnDestroy {
     this.searchOpen.set(false);
   }
 
+  scrollToTarget(targetId: string): void {
+    this.jumpToSection(targetId);
+  }
+
   jumpToSection(targetId: string): void {
     this.searchOpen.set(false);
-    const matchedIdx = this.facilities.findIndex((f) => f.id === targetId);
-    if (matchedIdx !== -1) {
-      this.activeFacilityIndex.set(matchedIdx);
-    }
+    this.revealAllSections();
+    this.triggerStatsCountUp();
+
     const el = document.getElementById(targetId);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -906,6 +1063,12 @@ export class DemoSchoolComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.observer?.disconnect();
+    this.observer = null;
+    for (const id of this.rafIds) {
+      cancelAnimationFrame(id);
+    }
+    this.rafIds = [];
     if (this.slideshowTimer) {
       clearInterval(this.slideshowTimer);
       this.slideshowTimer = null;
