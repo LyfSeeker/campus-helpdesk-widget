@@ -161,37 +161,56 @@ final class GeminiProvider implements AIProviderInterface
 
     private function postJson(string $url, array $payload): array
     {
-        $ch = curl_init($url);
-        if ($ch === false) {
-            throw new RuntimeException('Failed to initialize HTTP client.');
-        }
+        $maxAttempts = 2;
+        $lastErr = 'Gemini request failed.';
 
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => $this->timeoutSeconds,
-            CURLOPT_HTTPHEADER => [
-                'Content-Type: application/json',
-                'x-goog-api-key: ' . $this->apiKey,
-            ],
-            CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
-        ]);
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            $ch = curl_init($url);
+            if ($ch === false) {
+                throw new RuntimeException('Failed to initialize HTTP client.');
+            }
 
-        $raw = curl_exec($ch);
-        $statusCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlError = curl_error($ch);
-        curl_close($ch);
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => $this->timeoutSeconds,
+                CURLOPT_HTTPHEADER => [
+                    'Content-Type: application/json',
+                    'x-goog-api-key: ' . $this->apiKey,
+                ],
+                CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            ]);
 
-        if ($raw === false) {
-            throw new RuntimeException('AI service request failed: ' . $curlError);
-        }
+            $raw = curl_exec($ch);
+            $statusCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlError = curl_error($ch);
+            curl_close($ch);
 
-        $decoded = json_decode($raw, true);
-        if (!is_array($decoded) || $statusCode >= 400) {
+            if ($raw === false) {
+                $lastErr = 'AI service request failed: ' . $curlError;
+                if ($attempt < $maxAttempts) {
+                    usleep(450000);
+                    continue;
+                }
+                throw new RuntimeException($lastErr);
+            }
+
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded) && $statusCode < 400) {
+                return $decoded;
+            }
+
             $errMsg = $decoded['error']['message'] ?? "HTTP {$statusCode}";
-            throw new RuntimeException('Gemini API error: ' . $errMsg);
+            $lastErr = 'Gemini API error: ' . $errMsg;
+
+            if (in_array($statusCode, [429, 500, 502, 503, 504], true) && $attempt < $maxAttempts) {
+                usleep(450000);
+                continue;
+            }
+
+            throw new RuntimeException($lastErr);
         }
 
-        return $decoded;
+        throw new RuntimeException($lastErr);
     }
 }

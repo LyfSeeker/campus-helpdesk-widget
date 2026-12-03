@@ -182,13 +182,26 @@ final class DemoKnowledgeService
         foreach ($entries as $entry) {
             foreach ($entry['patterns'] as $pattern) {
                 if (preg_match($pattern, $q) === 1) {
-                    return [
-                        'answer' => $entry['answer'],
-                        'sources' => $entry['sources'],
-                        'answered' => true,
-                    ];
+                    $matchedEntries[] = $entry;
+                    break;
                 }
             }
+        }
+
+        if (!empty($matchedEntries)) {
+            $answers = [];
+            $sources = [];
+            foreach (array_slice($matchedEntries, 0, 2) as $m) {
+                $answers[] = $m['answer'];
+                foreach ($m['sources'] as $s) {
+                    $sources[] = $s;
+                }
+            }
+            return [
+                'answer' => implode("\n\n", $answers),
+                'sources' => array_values(array_unique($sources)),
+                'answered' => true,
+            ];
         }
 
         return [

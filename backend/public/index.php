@@ -8,6 +8,7 @@ use GjSchoolAi\Config\Env;
 use GjSchoolAi\Controllers\ChatController;
 use GjSchoolAi\Controllers\DocumentController;
 use GjSchoolAi\Controllers\HealthController;
+use GjSchoolAi\Controllers\SmartSiteController;
 use GjSchoolAi\Controllers\WidgetConfigController;
 use GjSchoolAi\Core\Request;
 use GjSchoolAi\Core\Router;
@@ -43,5 +44,11 @@ $docController = new DocumentController();
 $router->get('/api/documents', [$docController, 'index']);
 $router->post('/api/documents/upload', [$docController, 'upload']);
 $router->delete('/api/documents/{id}', [$docController, 'delete']);
+
+// On-Site AI Features (Smart Search, Admission Planner, Circular Summarizer)
+$smartController = new SmartSiteController();
+$router->post('/api/smart-search', [$smartController, 'smartSearch']);
+$router->post('/api/smart-tools/admission-plan', [$smartController, 'admissionPlanner']);
+$router->post('/api/smart-tools/summarize-notice', [$smartController, 'summarizeNotice']);
 
 $router->dispatch(Request::capture());

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace GjSchoolAi\Controllers;
 
-use GjSchoolAi\Config\Env;
 use GjSchoolAi\Core\Request;
 use GjSchoolAi\Core\Response;
 use GjSchoolAi\Services\AI\AIProviderFactory;
@@ -13,6 +12,7 @@ use GjSchoolAi\Services\AI\GeminiProvider;
 use GjSchoolAi\Services\DemoKnowledgeService;
 use GjSchoolAi\Services\DocumentExtractor;
 use GjSchoolAi\Services\KnowledgeStoreService;
+use GjSchoolAi\Services\UsageService;
 use RuntimeException;
 use Throwable;
 
@@ -48,7 +48,7 @@ final class ChatController
             $message = 'Please review the attached file and explain or summarize its key details.';
         }
 
-        if (!$this->checkRateLimit()) {
+        if (!UsageService::checkRateLimit('chat')) {
             Response::error('Too many requests. Please wait a moment before sending another question.', 429, 'RATE_LIMITED');
         }
 
@@ -83,7 +83,7 @@ final class ChatController
                     $rawHistory,
                     $message
                 );
-                $this->logUsage($schoolCode, $resolvedAi['name'], $aiResult['model'], $aiResult['input_tokens'], $aiResult['output_tokens']);
+                UsageService::logAiUsage($schoolCode, $resolvedAi['name'], $aiResult['model'], $aiResult['input_tokens'], $aiResult['output_tokens']);
 
                 Response::json([
                     'success' => true,
@@ -100,7 +100,7 @@ final class ChatController
                     ],
                 ]);
             } catch (Throwable $e) {
-                $this->logError(sprintf('%s request failed: %s', strtoupper($resolvedAi['name']), $e->getMessage()));
+                UsageService::logError(sprintf('%s request failed: %s', strtoupper($resolvedAi['name']), $e->getMessage()));
             }
         }
 
@@ -393,45 +393,5 @@ PROMPT;
         $hoursSuffix = $hours !== '' ? " ({$hours})" : '';
 
         return "I'm sorry, I don't have that specific detail in our school resources. Please {$contactText}{$hoursSuffix} and our school support office will be happy to help.";
-    }
-
-    private function checkRateLimit(): bool
-    {
-        $limit = max(5, (int) Env::get('CHAT_RATE_LIMIT_PER_MINUTE', '30'));
-        $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-        $bucketDir = dirname(__DIR__, 2) . '/storage/logs/ratelimit';
-        if (!is_dir($bucketDir)) {
-            @mkdir($bucketDir, 0775, true);
-        }
-
-        $file = $bucketDir . '/' . md5($ip) . '_' . gmdate('YmdHi') . '.cnt';
-        $count = is_file($file) ? (int) @file_get_contents($file) : 0;
-        if ($count >= $limit) {
-            return false;
-        }
-        @file_put_contents($file, (string) ($count + 1));
-        return true;
-    }
-
-    private function logUsage(string $schoolCode, string $provider, string $model, int $inputTokens, int $outputTokens): void
-    {
-        $logFile = dirname(__DIR__, 2) . '/storage/logs/ai_usage.jsonl';
-        $entry = json_encode([
-            'timestamp' => gmdate('c'),
-            'school_code' => $schoolCode,
-            'provider' => $provider,
-            'model' => $model,
-            'input_tokens' => $inputTokens,
-            'output_tokens' => $outputTokens,
-        ], JSON_UNESCAPED_SLASHES);
-        if ($entry !== false) {
-            @file_put_contents($logFile, $entry . "\n", FILE_APPEND);
-        }
-    }
-
-    private function logError(string $message): void
-    {
-        $logFile = dirname(__DIR__, 2) . '/storage/logs/app.log';
-        @file_put_contents($logFile, sprintf("[%s] %s\n", gmdate('c'), $message), FILE_APPEND);
     }
 }
