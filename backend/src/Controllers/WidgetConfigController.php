@@ -24,6 +24,7 @@ final class WidgetConfigController
             Response::error('School not found or inactive.', 404, 'SCHOOL_NOT_FOUND');
         }
 
+        header('Cache-Control: public, max-age=300');
         Response::json([
             'success' => true,
             'data' => $config,

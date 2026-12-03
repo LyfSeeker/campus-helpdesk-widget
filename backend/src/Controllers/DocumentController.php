@@ -8,6 +8,7 @@ use GjSchoolAi\Core\AdminAuth;
 use GjSchoolAi\Core\Request;
 use GjSchoolAi\Core\Response;
 use GjSchoolAi\Services\KnowledgeStoreService;
+use GjSchoolAi\Services\ResponseCacheService;
 use GjSchoolAi\Services\SchoolRepository;
 use Throwable;
 
@@ -49,6 +50,7 @@ final class DocumentController
         try {
             $store = new KnowledgeStoreService();
             $doc = $store->addUploadedDocument($schoolCode, $_FILES['file'], $customTitle);
+            (new ResponseCacheService())->invalidateSchool($schoolCode);
             Response::json([
                 'success' => true,
                 'data' => $doc,
@@ -74,6 +76,7 @@ final class DocumentController
         if (!$deleted) {
             Response::error('Document not found.', 404, 'NOT_FOUND');
         }
+        (new ResponseCacheService())->invalidateSchool($schoolCode);
 
         Response::json([
             'success' => true,

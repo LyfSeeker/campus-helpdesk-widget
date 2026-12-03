@@ -60,9 +60,9 @@ Paste this tag before `</body>` on any existing PHP, HTML, WordPress, Laravel, o
 
 ---
 
-## 4. Protected Document Upload API (`ADMIN_API_KEY`)
+## 4. Protected Admin Endpoints (`ADMIN_API_KEY`)
 
-School knowledge upload and delete endpoints (`/api/documents`, `/api/documents/upload`, `/api/documents/{id}`) require `ADMIN_API_KEY` configured in `.env`.
+Document management endpoints (`/api/documents`, `/api/documents/upload`, `/api/documents/{id}`) and the token/cost estimator (`/api/usage/summary`) require `ADMIN_API_KEY` configured in `.env`.
 Send the admin key on every request using either header:
 ```http
 X-Admin-Key: your-admin-api-key
@@ -71,4 +71,17 @@ or:
 ```http
 Authorization: Bearer your-admin-api-key
 ```
+
+---
+
+## 5. Low-Token Mode, Caching & Single-Key Multi-School Scaling
+
+- **One API key powers all schools:** `AIProviderFactory` uses the central `GEMINI_API_KEY` (or `OPENAI_API_KEY` / `AI_API_KEY`) for all `SCHOOL_001`, `SCHOOL_002`, etc. websites automatically. Optional per-school override keys (e.g. `SCHOOL_002_GEMINI_API_KEY`) can be set in `.env` if needed.
+- **Minimal token waste:**
+  - `GEMINI_THINKING_BUDGET=0` disables hidden reasoning tokens on simple school FAQs.
+  - Only the top `MAX_CONTEXT_SECTIONS=4` relevant school sections and last 4 turns (`400` chars each) are sent per request.
+  - Simple greetings (`hi`, `hello`, `നമസ്കാരം`) and repeated single-turn FAQs (`CHAT_CACHE_TTL_SECONDS=86400`) are answered with **0 AI tokens**.
+  - Per-school `DEFAULT_MONTHLY_TOKEN_LIMIT=1000000` guards against runaway monthly bills.
+- **Live token & cost estimate:** Call `GET /api/usage/summary` (with `X-Admin-Key`) to inspect real `avg_input_per_ai_call`, `avg_output_per_ai_call`, cache savings %, and USD/INR projections per 1,000 chats.
+
 

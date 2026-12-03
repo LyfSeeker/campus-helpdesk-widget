@@ -8,6 +8,7 @@ use GjSchoolAi\Config\Env;
 use GjSchoolAi\Controllers\ChatController;
 use GjSchoolAi\Controllers\DocumentController;
 use GjSchoolAi\Controllers\HealthController;
+use GjSchoolAi\Controllers\UsageController;
 use GjSchoolAi\Controllers\WidgetConfigController;
 use GjSchoolAi\Core\Request;
 use GjSchoolAi\Core\Router;
@@ -50,5 +51,8 @@ $docController = new DocumentController();
 $router->get('/api/documents', [$docController, 'index']);
 $router->post('/api/documents/upload', [$docController, 'upload']);
 $router->delete('/api/documents/{id}', [$docController, 'delete']);
+
+// Protected Token Usage & Cost Estimation Summary
+$router->get('/api/usage/summary', [new UsageController(), 'summary']);
 
 $router->dispatch(Request::capture());

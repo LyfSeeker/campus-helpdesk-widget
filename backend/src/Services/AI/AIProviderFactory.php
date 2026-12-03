@@ -15,8 +15,27 @@ final class AIProviderFactory
     /**
      * @return array{name: string, provider: ?AIProviderInterface}
      */
-    public static function resolve(): array
+    public static function resolve(?string $schoolCode = null): array
     {
+        // Optional per-school override (e.g. SCHOOL_002_GEMINI_API_KEY) if a school uses separate billing
+        if ($schoolCode !== null && trim($schoolCode) !== '') {
+            $prefix = strtoupper(preg_replace('/[^A-Z0-9_]/i', '', $schoolCode) ?? '') . '_';
+            $schoolUniversal = trim((string) Env::get($prefix . 'AI_API_KEY', ''));
+            $schoolGemini = trim((string) Env::get($prefix . 'GEMINI_API_KEY', ''));
+            $schoolOpenAi = trim((string) Env::get($prefix . 'OPENAI_API_KEY', ''));
+            if ($schoolUniversal !== '') {
+                return str_starts_with($schoolUniversal, 'sk-')
+                    ? ['name' => 'openai', 'provider' => new OpenAIProvider($schoolUniversal)]
+                    : ['name' => 'gemini', 'provider' => new GeminiProvider($schoolUniversal)];
+            }
+            if ($schoolOpenAi !== '') {
+                return ['name' => 'openai', 'provider' => new OpenAIProvider($schoolOpenAi)];
+            }
+            if ($schoolGemini !== '') {
+                return ['name' => 'gemini', 'provider' => new GeminiProvider($schoolGemini)];
+            }
+        }
+
         $configuredProvider = strtolower(trim((string) Env::get('AI_PROVIDER', 'auto')));
         $universalKey = trim((string) Env::get('AI_API_KEY', ''));
         $geminiKey = trim((string) Env::get('GEMINI_API_KEY', ''));

@@ -68,6 +68,12 @@ final class GeminiProvider implements AIProviderInterface
             'maxOutputTokens' => (int) ($options['max_output_tokens'] ?? 700),
         ];
 
+        // Disable hidden reasoning tokens on Gemini 2.5 models for faster, low-cost FAQ replies
+        if (str_contains($this->chatModel, '2.5')) {
+            $budget = max(0, (int) Env::get('GEMINI_THINKING_BUDGET', '0'));
+            $generationConfig['thinkingConfig'] = ['thinkingBudget' => $budget];
+        }
+
         if (!empty($options['response_mime_type'])) {
             $generationConfig['responseMimeType'] = (string) $options['response_mime_type'];
         }
@@ -96,7 +102,7 @@ final class GeminiProvider implements AIProviderInterface
             'text' => trim((string) $text),
             'model' => $this->chatModel,
             'input_tokens' => (int) ($usage['promptTokenCount'] ?? 0),
-            'output_tokens' => (int) ($usage['candidatesTokenCount'] ?? 0),
+            'output_tokens' => (int) ($usage['candidatesTokenCount'] ?? 0) + (int) ($usage['thoughtsTokenCount'] ?? 0),
         ];
     }
 
