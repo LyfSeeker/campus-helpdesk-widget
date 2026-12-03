@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="gjMarkGrad" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#163E99" />
+      <stop offset="55%" stop-color="#1B4BB8" />
+      <stop offset="100%" stop-color="#2B66DF" />
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#gjMarkGrad)" />
+  <circle cx="32" cy="32" r="29" stroke="rgba(255,255,255,0.18)" stroke-width="1" />
+
+  <!-- Scholar / Friendly Guide Emblem (2-tone open-book + human guide mark) -->
+  <circle cx="32" cy="19.5" r="4.5" fill="#FFFFFF" />
+  <path
+    d="M16.5 29.5C16.5 27.6 18.2 26.2 20.1 26.6C25.2 27.6 29.2 30.4 31.2 34.4V46.2C28.4 43.3 23.8 41.6 18.8 41.6C17.5 41.6 16.5 40.6 16.5 39.3V29.5Z"
+    fill="#FFFFFF"
+  />
+  <path
+    d="M47.5 29.5C47.5 27.6 45.8 26.2 43.9 26.6C38.8 27.6 34.8 30.4 32.8 34.4V46.2C35.6 43.3 40.2 41.6 45.2 41.6C46.5 41.6 47.5 40.6 47.5 39.3V29.5Z"
+    fill="#DBEAFE"
+  />
+</svg>

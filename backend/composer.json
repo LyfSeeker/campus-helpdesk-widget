@@ -1,0 +1,18 @@
+{
+  "name": "gjinfotech/gj-school-ai-assistant-backend",
+  "description": "Multi-school AI Assistant REST API backend for GJ Infotech",
+  "type": "project",
+  "require": {
+    "php": ">=8.2",
+    "ext-curl": "*",
+    "ext-json": "*",
+    "ext-mbstring": "*",
+    "ext-pdo": "*",
+    "ext-pdo_mysql": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "GjSchoolAi\\": "src/"
+    }
+  }
+}
