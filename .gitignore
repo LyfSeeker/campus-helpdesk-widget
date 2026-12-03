@@ -18,6 +18,7 @@ backend/storage/knowledge/*
 !backend/storage/knowledge/.gitkeep
 backend/storage/logs/*
 !backend/storage/logs/.gitkeep
+backend/storage/cache/
 
 # OS & IDE
 .DS_Store
