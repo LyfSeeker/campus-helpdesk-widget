@@ -8,27 +8,39 @@ use GjSchoolAi\Config\Env;
 use RuntimeException;
 
 /**
- * OpenAI API implementation of AIProviderInterface.
- * Enables zero-code switching from Gemini to OpenAI via .env configuration.
+ * OpenAI-compatible API implementation of AIProviderInterface.
+ * Works with OpenAI, Ollama (via OPENAI_BASE_URL), Groq, or OpenRouter with zero code edits.
  */
 final class OpenAIProvider implements AIProviderInterface
 {
     private string $apiKey;
+    private string $baseUrl;
     private string $chatModel;
     private string $embeddingModel;
     private int $timeoutSeconds;
 
-    public function __construct(?string $overrideApiKey = null)
+    public function __construct(?string $overrideApiKey = null, ?string $overrideBaseUrl = null, ?string $overrideModel = null)
     {
         $this->apiKey = $overrideApiKey ?? (string) Env::get('OPENAI_API_KEY', '');
-        $this->chatModel = (string) Env::get('OPENAI_CHAT_MODEL', 'gpt-4o-mini');
+        $this->baseUrl = rtrim($overrideBaseUrl ?? (string) Env::get('OPENAI_BASE_URL', 'https://api.openai.com/v1'), '/');
+        $this->chatModel = $overrideModel ?? (string) Env::get('OPENAI_CHAT_MODEL', 'gpt-4o-mini');
         $this->embeddingModel = (string) Env::get('OPENAI_EMBEDDING_MODEL', 'text-embedding-3-small');
         $this->timeoutSeconds = max(5, (int) Env::get('OPENAI_TIMEOUT_SECONDS', (string) Env::get('GEMINI_TIMEOUT_SECONDS', '30')));
     }
 
     public function isConfigured(): bool
     {
-        return $this->apiKey !== '';
+        if ($this->apiKey !== '') {
+            return true;
+        }
+        // Local endpoints (e.g. Ollama) do not require an external bearer token
+        $host = strtolower((string) (parse_url($this->baseUrl, PHP_URL_HOST) ?: ''));
+        return in_array($host, ['localhost', '127.0.0.1'], true);
+    }
+
+    public function modelName(): string
+    {
+        return $this->chatModel;
     }
 
     public function generateChatResponse(string $systemPrompt, array $messages, array $options = []): array
@@ -82,7 +94,7 @@ final class OpenAIProvider implements AIProviderInterface
             $payload['response_format'] = ['type' => 'json_object'];
         }
 
-        $data = $this->postJson('https://api.openai.com/v1/chat/completions', $payload);
+        $data = $this->postJson($this->baseUrl . '/chat/completions', $payload);
         $text = $data['choices'][0]['message']['content'] ?? '';
         $usage = $data['usage'] ?? [];
 
@@ -100,7 +112,7 @@ final class OpenAIProvider implements AIProviderInterface
             throw new RuntimeException('OPENAI_API_KEY is not configured.');
         }
 
-        $data = $this->postJson('https://api.openai.com/v1/embeddings', [
+        $data = $this->postJson($this->baseUrl . '/embeddings', [
             'model' => $this->embeddingModel,
             'input' => $text,
         ]);
@@ -110,37 +122,57 @@ final class OpenAIProvider implements AIProviderInterface
 
     private function postJson(string $url, array $payload): array
     {
-        $ch = curl_init($url);
-        if ($ch === false) {
-            throw new RuntimeException('Failed to initialize HTTP client.');
+        $maxAttempts = 2;
+        $lastErr = 'OpenAI-compatible request failed.';
+        $headers = ['Content-Type: application/json'];
+        if ($this->apiKey !== '') {
+            $headers[] = 'Authorization: Bearer ' . $this->apiKey;
         }
 
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => $this->timeoutSeconds,
-            CURLOPT_HTTPHEADER => [
-                'Content-Type: application/json',
-                'Authorization: Bearer ' . $this->apiKey,
-            ],
-            CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
-        ]);
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            $ch = curl_init($url);
+            if ($ch === false) {
+                throw new RuntimeException('Failed to initialize HTTP client.');
+            }
 
-        $raw = curl_exec($ch);
-        $statusCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlError = curl_error($ch);
-        curl_close($ch);
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => $this->timeoutSeconds,
+                CURLOPT_HTTPHEADER => $headers,
+                CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            ]);
 
-        if ($raw === false) {
-            throw new RuntimeException('OpenAI request failed: ' . $curlError);
-        }
+            $raw = curl_exec($ch);
+            $statusCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlError = curl_error($ch);
+            curl_close($ch);
 
-        $decoded = json_decode($raw, true);
-        if (!is_array($decoded) || $statusCode >= 400) {
+            if ($raw === false) {
+                $lastErr = 'OpenAI request failed: ' . $curlError;
+                if ($attempt < $maxAttempts) {
+                    usleep(450000);
+                    continue;
+                }
+                throw new RuntimeException($lastErr);
+            }
+
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded) && $statusCode < 400) {
+                return $decoded;
+            }
+
             $errMsg = $decoded['error']['message'] ?? "HTTP {$statusCode}";
-            throw new RuntimeException('OpenAI API error: ' . $errMsg);
+            $lastErr = 'OpenAI API error: ' . $errMsg;
+
+            if (in_array($statusCode, [429, 500, 502, 503, 504], true) && $attempt < $maxAttempts) {
+                usleep(450000);
+                continue;
+            }
+
+            throw new RuntimeException($lastErr);
         }
 
-        return $decoded;
+        throw new RuntimeException($lastErr);
     }
 }

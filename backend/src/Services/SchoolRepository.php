@@ -50,11 +50,18 @@ final class SchoolRepository
                 $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
                 if (is_array($row)) {
-                    return $this->mapDbConfigRow($row);
+                    $mapped = $this->mapDbConfigRow($row);
+                    $this->writeSnapshot($code, ['config' => $mapped]);
+                    return $mapped;
                 }
             } catch (Throwable $e) {
                 UsageService::logError('MySQL school lookup failed: ' . $e->getMessage());
             }
+        }
+
+        $snap = $this->readSnapshot($code);
+        if (is_array($snap['config'] ?? null)) {
+            return $snap['config'];
         }
 
         return $this->demoService->getSchoolConfig($code);
@@ -129,17 +136,53 @@ final class SchoolRepository
             }
         }
 
-        if ($sections === []) {
-            return $this->demoService->getKnowledgeSections($code);
+        if ($sections !== []) {
+            $this->writeSnapshot($code, ['sections' => $sections]);
+            return $sections;
         }
 
-        return $sections;
+        $snap = $this->readSnapshot($code);
+        if (!empty($snap['sections']) && is_array($snap['sections'])) {
+            return $snap['sections'];
+        }
+
+        return $this->demoService->getKnowledgeSections($code);
     }
 
-    public function buildFallbackReply(string $schoolCode, string $message, array $schoolConfig): array
-    {
-        if (strtoupper(trim($schoolCode)) === 'SCHOOL_001') {
-            return $this->demoService->answerDemoQuestion($schoolCode, $message);
+    /**
+     * Multi-school offline FAQ & document fallback used when AI providers fail or reach quota.
+     *
+     * @param array<string, mixed> $schoolConfig
+     * @param array<int, array{source: string, content: string}> $candidateSections
+     * @return array{answer: string, sources: array<int, string>, answered: bool}
+     */
+    public function buildFallbackReply(
+        string $schoolCode,
+        string $message,
+        array $schoolConfig,
+        array $candidateSections = []
+    ): array {
+        $code = strtoupper(trim($schoolCode));
+        $pool = $candidateSections !== [] ? $candidateSections : $this->getKnowledgeSections($code);
+
+        // Score non-profile sections first across uploaded documents and MySQL/snapshot FAQs
+        $bestMatches = $this->rankMatchingSections($pool, $message, 2, 2.0);
+        if ($bestMatches !== []) {
+            $answers = [];
+            $sources = [];
+            foreach ($bestMatches as $sec) {
+                $answers[] = trim($sec['content']);
+                $sources[] = $sec['source'];
+            }
+            return [
+                'answer' => implode("\n\n", $answers),
+                'sources' => array_values(array_unique($sources)),
+                'answered' => true,
+            ];
+        }
+
+        if ($code === 'SCHOOL_001') {
+            return $this->demoService->answerDemoQuestion($code, $message);
         }
 
         $name = (string) ($schoolConfig['school_name'] ?? 'our school');
@@ -153,6 +196,82 @@ final class SchoolRepository
             'sources' => [],
             'answered' => false,
         ];
+    }
+
+    /**
+     * Rank knowledge sections by keyword overlap against a visitor query.
+     *
+     * @param array<int, array{source: string, content: string}> $sections
+     * @return array<int, array{source: string, content: string}>
+     */
+    public function rankMatchingSections(
+        array $sections,
+        string $query,
+        int $limit,
+        float $minScore = 0.0
+    ): array {
+        $qLower = mb_strtolower(trim($query));
+        $tokens = preg_split('/[^\p{L}\p{N}]+/u', $qLower, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $stopwords = [
+            'what', 'when', 'where', 'which', 'who', 'whom', 'why', 'how',
+            'are', 'is', 'was', 'were', 'am', 'be', 'been', 'being',
+            'the', 'and', 'for', 'with', 'from', 'that', 'this', 'these', 'those',
+            'can', 'could', 'would', 'should', 'will', 'shall', 'may',
+            'you', 'your', 'our', 'about', 'tell', 'give', 'please', 'need', 'want',
+            'have', 'has', 'had', 'does', 'did', 'school', 'college', 'details',
+            'info', 'information', 'know', 'here', 'there', 'any',
+        ];
+
+        $keywords = [];
+        foreach (array_unique($tokens) as $tok) {
+            if (mb_strlen($tok) < 2 || in_array($tok, $stopwords, true)) {
+                continue;
+            }
+            $keywords[] = $tok;
+        }
+        if ($keywords === []) {
+            $keywords = array_values(array_unique(array_filter(
+                $tokens,
+                static fn(string $t): bool => mb_strlen($t) >= 2
+            )));
+        }
+
+        $scored = [];
+        foreach ($sections as $idx => $sec) {
+            $srcLower = mb_strtolower($sec['source']);
+            if ($minScore > 0.0 && str_contains($srcLower, 'profile')) {
+                continue;
+            }
+            $bodyLower = mb_strtolower($sec['content']);
+            $score = 0.0;
+            foreach ($keywords as $kw) {
+                $stem = (mb_strlen($kw) >= 4 && str_ends_with($kw, 's'))
+                    ? (str_ends_with($kw, 'ies') && mb_strlen($kw) >= 5
+                        ? substr($kw, 0, -3) . 'y'
+                        : substr($kw, 0, -1))
+                    : $kw;
+
+                if (str_contains($srcLower, $kw) || ($stem !== $kw && str_contains($srcLower, $stem))) {
+                    $score += 4.0;
+                }
+                if (str_contains($bodyLower, $kw) || ($stem !== $kw && str_contains($bodyLower, $stem))) {
+                    $score += 2.0;
+                }
+            }
+            if ($minScore <= 0.0) {
+                $score += 0.05 / ($idx + 1);
+            }
+            if ($score >= $minScore) {
+                $scored[] = ['score' => $score, 'section' => $sec];
+            }
+        }
+
+        usort($scored, static fn(array $a, array $b): int => $b['score'] <=> $a['score']);
+
+        return array_map(
+            static fn(array $item): array => $item['section'],
+            array_slice($scored, 0, max(1, $limit))
+        );
     }
 
     public function isAllowedDomain(string $origin, ?string $schoolCode = null): bool
@@ -338,5 +457,46 @@ final class SchoolRepository
             }
         }
         return $default;
+    }
+
+    private function snapshotPath(string $schoolCode): string
+    {
+        $clean = preg_replace('/[^A-Z0-9_]/', '', strtoupper(trim($schoolCode))) ?: 'SCHOOL_001';
+        return dirname(__DIR__, 2) . '/storage/cache/snapshots/' . $clean . '.json';
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function readSnapshot(string $schoolCode): array
+    {
+        $file = $this->snapshotPath($schoolCode);
+        if (!is_file($file)) {
+            return [];
+        }
+        $raw = @file_get_contents($file);
+        if ($raw === false) {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * @param array<string, mixed> $patch
+     */
+    private function writeSnapshot(string $schoolCode, array $patch): void
+    {
+        $existing = $this->readSnapshot($schoolCode);
+        $merged = array_merge($existing, $patch, ['updated_at' => gmdate('c')]);
+        $file = $this->snapshotPath($schoolCode);
+        $dir = dirname($file);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+        $encoded = json_encode($merged, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($encoded !== false) {
+            @file_put_contents($file, $encoded, LOCK_EX);
+        }
     }
 }

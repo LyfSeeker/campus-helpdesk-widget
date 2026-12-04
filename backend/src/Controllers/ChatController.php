@@ -117,83 +117,106 @@ final class ChatController
             ]);
         }
 
-        $resolvedAi = AIProviderFactory::resolve($schoolCode);
+        $providers = AIProviderFactory::resolveOrdered($schoolCode);
 
+        // Validate uploaded files early using the primary provider (or null)
+        $primaryProvider = $providers[0]['provider'] ?? null;
         try {
-            $preparedAttachments = $this->prepareChatAttachments($uploadedFiles, $resolvedAi['provider']);
+            $preparedInitial = $this->prepareChatAttachments($uploadedFiles, $primaryProvider);
         } catch (Throwable $e) {
             Response::error($e->getMessage(), 422, 'INVALID_ATTACHMENT');
         }
 
         $knowledgeStore = new KnowledgeStoreService();
         $uploadedSections = $knowledgeStore->retrieveRelevantSections($schoolCode, $message, 4);
+        $allCandidateSections = array_merge($uploadedSections, $repo->getKnowledgeSections($schoolCode));
         $maxSections = max(2, (int) Env::get('MAX_CONTEXT_SECTIONS', '4'));
         $selectedSections = $this->selectRelevantSections(
-            array_merge($uploadedSections, $repo->getKnowledgeSections($schoolCode)),
+            $repo,
+            $allCandidateSections,
             $message,
             $maxSections
         );
 
-        if ($resolvedAi['provider'] !== null && UsageService::isWithinMonthlyQuota($schoolCode)) {
-            try {
-                $aiResult = $this->askProvider(
-                    $resolvedAi['provider'],
-                    $schoolConfig,
-                    $selectedSections,
-                    $preparedAttachments['text_sections'],
-                    $preparedAttachments['binary_attachments'],
-                    $preparedAttachments['file_names'],
-                    $rawHistory,
-                    $message
-                );
-                UsageService::logAiUsage($schoolCode, $resolvedAi['name'], $aiResult['model'], $aiResult['input_tokens'], $aiResult['output_tokens'], 'ai');
-                if ($isCacheable && !empty($aiResult['answered'])) {
-                    $cache->put(
+        if ($providers !== [] && UsageService::isWithinMonthlyQuota($schoolCode)) {
+            $primaryName = $providers[0]['name'];
+            foreach ($providers as $idx => $candidate) {
+                try {
+                    $attachmentsForProvider = $idx === 0
+                        ? $preparedInitial
+                        : $this->prepareChatAttachments($uploadedFiles, $candidate['provider']);
+
+                    $aiResult = $this->askProvider(
+                        $candidate['provider'],
+                        $schoolConfig,
+                        $selectedSections,
+                        $attachmentsForProvider['text_sections'],
+                        $attachmentsForProvider['binary_attachments'],
+                        $attachmentsForProvider['file_names'],
+                        $rawHistory,
+                        $message
+                    );
+                    UsageService::logAiUsage(
                         $schoolCode,
+                        $candidate['name'],
+                        $aiResult['model'],
+                        $aiResult['input_tokens'],
+                        $aiResult['output_tokens'],
+                        'ai'
+                    );
+                    if ($isCacheable && !empty($aiResult['answered'])) {
+                        $cache->put(
+                            $schoolCode,
+                            $message,
+                            $aiResult['answer'],
+                            $aiResult['sources'],
+                            (string) $aiResult['model']
+                        );
+                    }
+                    $repo->recordChatInteraction(
+                        $schoolCode,
+                        $resolvedSessionId,
+                        is_string($originHeader) ? $originHeader : null,
                         $message,
                         $aiResult['answer'],
                         $aiResult['sources'],
-                        (string) $aiResult['model']
+                        (bool) $aiResult['answered'],
+                        $candidate['name'],
+                        (string) $aiResult['model'],
+                        (int) $aiResult['input_tokens'],
+                        (int) $aiResult['output_tokens']
                     );
-                }
-                $repo->recordChatInteraction(
-                    $schoolCode,
-                    $resolvedSessionId,
-                    is_string($originHeader) ? $originHeader : null,
-                    $message,
-                    $aiResult['answer'],
-                    $aiResult['sources'],
-                    (bool) $aiResult['answered'],
-                    $resolvedAi['name'],
-                    (string) $aiResult['model'],
-                    (int) $aiResult['input_tokens'],
-                    (int) $aiResult['output_tokens']
-                );
 
-                Response::json([
-                    'success' => true,
-                    'data' => [
+                    $payloadData = [
                         'school_code' => $schoolCode,
                         'session_id' => $resolvedSessionId,
                         'reply' => $aiResult['answer'],
                         'sources' => $aiResult['sources'],
                         'answered' => $aiResult['answered'],
-                        'mode' => $resolvedAi['name'] . '_ai',
-                        'provider' => $resolvedAi['name'],
+                        'mode' => $candidate['name'] . '_ai',
+                        'provider' => $candidate['name'],
                         'model' => $aiResult['model'],
                         'timestamp' => gmdate('c'),
-                    ],
-                ]);
-            } catch (Throwable $e) {
-                UsageService::logError(sprintf('%s request failed: %s', strtoupper($resolvedAi['name']), $e->getMessage()));
+                    ];
+                    if ($idx > 0) {
+                        $payloadData['failover_from'] = $primaryName;
+                    }
+
+                    Response::json([
+                        'success' => true,
+                        'data' => $payloadData,
+                    ]);
+                } catch (Throwable $e) {
+                    UsageService::logError(sprintf('%s request failed: %s', strtoupper($candidate['name']), $e->getMessage()));
+                }
             }
         }
 
-        if ($preparedAttachments['file_names'] !== []) {
+        if ($preparedInitial['file_names'] !== []) {
             Response::error('File analysis requires an active AI provider key in .env.', 503, 'AI_UNAVAILABLE');
         }
 
-        $fallback = $repo->buildFallbackReply($schoolCode, $message, $schoolConfig);
+        $fallback = $repo->buildFallbackReply($schoolCode, $message, $schoolConfig, $allCandidateSections);
         $repo->recordChatInteraction(
             $schoolCode,
             $resolvedSessionId,
@@ -519,51 +542,28 @@ PROMPT;
      * @param array<int, array{source: string, content: string}> $sections
      * @return array<int, array{source: string, content: string}>
      */
-    private function selectRelevantSections(array $sections, string $query, int $limit): array
-    {
+    private function selectRelevantSections(
+        SchoolRepository $repo,
+        array $sections,
+        string $query,
+        int $limit
+    ): array {
         if (count($sections) <= $limit) {
             return $sections;
         }
 
-        $qLower = mb_strtolower($query);
-        $tokens = preg_split('/[^\p{L}\p{N}]+/u', $qLower, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        $keywords = array_values(array_unique(array_filter(
-            $tokens,
-            static fn(string $t): bool => mb_strlen($t) >= 2
-        )));
-
         $profile = null;
-        $scored = [];
-
-        foreach ($sections as $idx => $sec) {
-            $srcLower = mb_strtolower($sec['source']);
-            if ($profile === null && str_contains($srcLower, 'profile')) {
+        $rest = [];
+        foreach ($sections as $sec) {
+            if ($profile === null && str_contains(mb_strtolower($sec['source']), 'profile')) {
                 $profile = $sec;
                 continue;
             }
-
-            $bodyLower = mb_strtolower($sec['content']);
-            $score = 0.0;
-            foreach ($keywords as $kw) {
-                if (str_contains($srcLower, $kw)) {
-                    $score += 4.0;
-                }
-                if (str_contains($bodyLower, $kw)) {
-                    $score += 2.0;
-                }
-            }
-            $score += 0.05 / ($idx + 1);
-            $scored[] = ['score' => $score, 'section' => $sec];
+            $rest[] = $sec;
         }
 
-        usort($scored, static fn(array $a, array $b): int => $b['score'] <=> $a['score']);
-
-        $result = $profile !== null ? [$profile] : [];
-        $remaining = max(1, $limit - count($result));
-        foreach (array_slice($scored, 0, $remaining) as $item) {
-            $result[] = $item['section'];
-        }
-
-        return $result;
+        $remaining = max(1, $limit - ($profile !== null ? 1 : 0));
+        $ranked = $repo->rankMatchingSections($rest, $query, $remaining, 0.0);
+        return $profile !== null ? array_merge([$profile], $ranked) : $ranked;
     }
 }

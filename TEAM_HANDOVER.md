@@ -20,18 +20,25 @@ AI_API_KEY=sk-your-openai-api-key-here
 - Keys starting with `sk-` automatically select **OpenAI** (`gpt-4o-mini`).
 - Otherwise, the backend automatically uses **Google Gemini** (`gemini-2.5-flash`).
 
-### Option B: Explicit Provider Keys
+### Option B: Explicit Provider Keys & Custom OpenAI-Compatible Endpoint (Ollama / OpenRouter / Groq)
 ```env
 AI_PROVIDER=openai
 OPENAI_API_KEY=sk-your-openai-api-key-here
+OPENAI_BASE_URL=https://api.openai.com/v1
 OPENAI_CHAT_MODEL=gpt-4o-mini
 ```
-*(Clearing `GEMINI_API_KEY` and filling `OPENAI_API_KEY` also switches to OpenAI automatically.)*
+*(Clearing `GEMINI_API_KEY` and filling `OPENAI_API_KEY` also switches to OpenAI automatically. For self-hosted **Ollama**, set `OPENAI_BASE_URL=http://127.0.0.1:11434/v1`, `OPENAI_CHAT_MODEL=qwen2.5:3b`, and leave `OPENAI_API_KEY=` blank.)*
 
-### Verify Active Provider & Model in 2 Seconds
+### Option C: Automatic Mid-Request AI Failover (`Gemini <-> OpenAI`)
+Configure **both** `GEMINI_API_KEY` and `OPENAI_API_KEY` (or a local `OPENAI_BASE_URL` such as Ollama) in `.env`:
+- `ChatController` iterates through `AIProviderFactory::resolveOrdered($schoolCode)` in priority order (`AI_PROVIDER` primary first, backup second).
+- Each provider already retries transient `429`/timeout/`5xx` errors once, and if the primary still fails, the same parent request fails over automatically to the backup provider without erroring out (returning `"failover_from"` in JSON for diagnostics).
+
+### Verify Active Provider, Model & Failover Chain in 2 Seconds
 Open `/api/health` in your browser (e.g. `http://127.0.0.1:8000/api/health`):
 - Check `"active_ai_provider": "gemini"` or `"openai"`
 - Check `"active_model": "gemini-2.5-flash"` or `"gpt-4o-mini"`
+- Check `"failover_providers": ["openai"]` (empty `[]` if only one provider is configured)
 - Check `"ai_configured": true`
 
 ---
@@ -54,7 +61,7 @@ Paste this tag before `</body>` on any existing PHP, HTML, WordPress, Laravel, o
 
 ## 3. Multi-School Database Setup (`SCHOOL_001`, `SCHOOL_002`, ...)
 
-- **Active MySQL Lookup + Automatic Fallback**: `WidgetConfigController`, `ChatController`, and `DocumentController` query MySQL first via `SchoolRepository` (`schools`, `school_ai_settings`, `school_faqs`, `document_chunks`, `school_domains`), and automatically fall back to `DemoKnowledgeService` for `SCHOOL_001` when MySQL is unavailable.
+- **Active MySQL Lookup + Snapshot & Multi-School Offline Fallback**: `WidgetConfigController`, `ChatController`, and `DocumentController` query MySQL first via `SchoolRepository` (`schools`, `school_ai_settings`, `school_faqs`, `document_chunks`, `school_domains`). Whenever MySQL serves a school, a local snapshot is saved to `backend/storage/cache/snapshots/<SCHOOL_CODE>.json`. If MySQL later disconnects temporarily, `SCHOOL_002+` schools stay online from their snapshot and `buildFallbackReply()` ranks matching DB/snapshot FAQs and uploaded document chunks for any school before falling back to contact info (`SCHOOL_001` also falls back to `DemoKnowledgeService`).
 - **Production MySQL Multi-School Schema**: Import `database/schema.sql` and `database/seed_demo.sql` into MySQL and set `DB_PASSWORD` in `.env`. A ready-to-copy `SCHOOL_002` SQL template is included at the bottom of `database/seed_demo.sql`.
 - **Allowed School Websites (CORS)**: Add client school domains either in `.env` (`ALLOWED_ORIGINS=https://school1.edu.in,https://school2.edu.in`) or in the MySQL `school_domains` table (`status = 'active'`). Set `APP_URL` in `.env` so relative logo URLs resolve cleanly.
 

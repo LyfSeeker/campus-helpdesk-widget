@@ -7,8 +7,8 @@ namespace GjSchoolAi\Services\AI;
 use GjSchoolAi\Config\Env;
 
 /**
- * Resolves the active AI provider solely from .env configuration so the
- * GJ web development team can switch between Gemini and OpenAI without code edits.
+ * Resolves primary + backup AI providers from .env so Gemini, OpenAI, or
+ * OpenAI-compatible endpoints (Ollama/Groq/OpenRouter) switch & fail over cleanly.
  */
 final class AIProviderFactory
 {
@@ -17,22 +17,47 @@ final class AIProviderFactory
      */
     public static function resolve(?string $schoolCode = null): array
     {
-        // Optional per-school override (e.g. SCHOOL_002_GEMINI_API_KEY) if a school uses separate billing
+        $ordered = self::resolveOrdered($schoolCode);
+        return $ordered[0] ?? ['name' => 'none', 'provider' => null];
+    }
+
+    /**
+     * Returns all configured providers in priority order [primary, backup...].
+     *
+     * @return array<int, array{name: string, provider: AIProviderInterface}>
+     */
+    public static function resolveOrdered(?string $schoolCode = null): array
+    {
+        $candidates = [];
+        $seenNames = [];
+
+        $push = static function (string $name, AIProviderInterface $provider) use (&$candidates, &$seenNames): void {
+            if (isset($seenNames[$name])) {
+                return;
+            }
+            $seenNames[$name] = true;
+            $candidates[] = ['name' => $name, 'provider' => $provider];
+        };
+
+        // 1. Optional per-school override keys first
         if ($schoolCode !== null && trim($schoolCode) !== '') {
             $prefix = strtoupper(preg_replace('/[^A-Z0-9_]/i', '', $schoolCode) ?? '') . '_';
             $schoolUniversal = trim((string) Env::get($prefix . 'AI_API_KEY', ''));
             $schoolGemini = trim((string) Env::get($prefix . 'GEMINI_API_KEY', ''));
             $schoolOpenAi = trim((string) Env::get($prefix . 'OPENAI_API_KEY', ''));
+
             if ($schoolUniversal !== '') {
-                return str_starts_with($schoolUniversal, 'sk-')
-                    ? ['name' => 'openai', 'provider' => new OpenAIProvider($schoolUniversal)]
-                    : ['name' => 'gemini', 'provider' => new GeminiProvider($schoolUniversal)];
+                if (str_starts_with($schoolUniversal, 'sk-')) {
+                    $push('openai', new OpenAIProvider($schoolUniversal));
+                } else {
+                    $push('gemini', new GeminiProvider($schoolUniversal));
+                }
             }
             if ($schoolOpenAi !== '') {
-                return ['name' => 'openai', 'provider' => new OpenAIProvider($schoolOpenAi)];
+                $push('openai', new OpenAIProvider($schoolOpenAi));
             }
             if ($schoolGemini !== '') {
-                return ['name' => 'gemini', 'provider' => new GeminiProvider($schoolGemini)];
+                $push('gemini', new GeminiProvider($schoolGemini));
             }
         }
 
@@ -40,41 +65,56 @@ final class AIProviderFactory
         $universalKey = trim((string) Env::get('AI_API_KEY', ''));
         $geminiKey = trim((string) Env::get('GEMINI_API_KEY', ''));
         $openAiKey = trim((string) Env::get('OPENAI_API_KEY', ''));
+        $openAiProvider = new OpenAIProvider();
+        $openAiAvailable = $openAiKey !== '' || $openAiProvider->isConfigured();
 
-        // 1. If a unified AI_API_KEY is pasted, auto-detect OpenAI ('sk-...') vs Gemini
+        // 2. Unified AI_API_KEY takes primary preference if filled
         if ($universalKey !== '') {
             $isOpenAiKey = str_starts_with($universalKey, 'sk-');
             if ($configuredProvider === 'openai' || ($configuredProvider === 'auto' && $isOpenAiKey)) {
-                return ['name' => 'openai', 'provider' => new OpenAIProvider($universalKey)];
+                $push('openai', new OpenAIProvider($universalKey));
+            } else {
+                $push('gemini', new GeminiProvider($universalKey));
             }
-            return ['name' => 'gemini', 'provider' => new GeminiProvider($universalKey)];
         }
 
-        // 2. Respect explicit AI_PROVIDER if its matching key is present
-        if ($configuredProvider === 'openai' && $openAiKey !== '') {
-            return ['name' => 'openai', 'provider' => new OpenAIProvider($openAiKey)];
-        }
-        if ($configuredProvider === 'gemini' && $geminiKey !== '') {
-            // Convenience safeguard: if someone pasted an OpenAI sk-... key into GEMINI_API_KEY
-            if (str_starts_with($geminiKey, 'sk-')) {
-                return ['name' => 'openai', 'provider' => new OpenAIProvider($geminiKey)];
+        // 3. Explicit AI_PROVIDER preference next, followed by any configured backup key
+        if ($configuredProvider === 'openai') {
+            if ($openAiAvailable) {
+                $push('openai', $openAiProvider);
             }
-            return ['name' => 'gemini', 'provider' => new GeminiProvider($geminiKey)];
+            if ($geminiKey !== '') {
+                $push('gemini', new GeminiProvider($geminiKey));
+            }
+        } else {
+            if ($geminiKey !== '') {
+                if (str_starts_with($geminiKey, 'sk-')) {
+                    $push('openai', new OpenAIProvider($geminiKey));
+                } else {
+                    $push('gemini', new GeminiProvider($geminiKey));
+                }
+            }
+            if ($openAiAvailable) {
+                $push('openai', $openAiProvider);
+            }
         }
 
-        // 3. Auto-fallback: if a developer cleared GEMINI_API_KEY and filled OPENAI_API_KEY
-        //    (or vice versa) without updating AI_PROVIDER, pick whichever key is configured.
-        if ($openAiKey !== '') {
-            return ['name' => 'openai', 'provider' => new OpenAIProvider($openAiKey)];
-        }
-        if ($geminiKey !== '') {
-            if (str_starts_with($geminiKey, 'sk-')) {
-                return ['name' => 'openai', 'provider' => new OpenAIProvider($geminiKey)];
-            }
-            return ['name' => 'gemini', 'provider' => new GeminiProvider($geminiKey)];
-        }
+        return $candidates;
+    }
 
-        return ['name' => 'none', 'provider' => null];
+    /**
+     * @return array<int, string>
+     */
+    public static function failoverProviderNames(?string $schoolCode = null): array
+    {
+        $ordered = self::resolveOrdered($schoolCode);
+        if (count($ordered) <= 1) {
+            return [];
+        }
+        return array_values(array_map(
+            static fn(array $item): string => $item['name'],
+            array_slice($ordered, 1)
+        ));
     }
 
     public static function activeModel(string $providerName): ?string
