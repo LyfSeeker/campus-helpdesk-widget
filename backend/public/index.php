@@ -19,10 +19,11 @@ $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $allowedOriginsRaw = (string) Env::get('ALLOWED_ORIGINS', 'http://localhost:4200,http://127.0.0.1:4200');
 $allowedOrigins = array_map('trim', explode(',', $allowedOriginsRaw));
 
+$reqSchoolCode = $_SERVER['HTTP_X_SCHOOL_CODE'] ?? ($_GET['school'] ?? ($_GET['school_code'] ?? null));
 $isAllowedOrigin = $origin !== '' && (
     in_array($origin, $allowedOrigins, true)
     || Env::get('APP_ENV', 'local') === 'local'
-    || (new SchoolRepository())->isAllowedDomain($origin)
+    || (new SchoolRepository())->isAllowedDomain($origin, is_string($reqSchoolCode) ? $reqSchoolCode : null)
 );
 
 if ($isAllowedOrigin) {

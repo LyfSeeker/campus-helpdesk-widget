@@ -29,7 +29,7 @@ final class SchoolRepository
             return null;
         }
 
-        $pdo = Database::connection();
+        $pdo = Database::connection($code);
         if ($pdo !== null) {
             try {
                 $stmt = $pdo->prepare(
@@ -67,7 +67,7 @@ final class SchoolRepository
     {
         $code = strtoupper(trim($schoolCode));
         $sections = [];
-        $pdo = Database::connection();
+        $pdo = Database::connection($code);
 
         if ($pdo !== null) {
             try {
@@ -155,7 +155,7 @@ final class SchoolRepository
         ];
     }
 
-    public function isAllowedDomain(string $origin): bool
+    public function isAllowedDomain(string $origin, ?string $schoolCode = null): bool
     {
         $host = parse_url($origin, PHP_URL_HOST);
         if (!is_string($host) || $host === '') {
@@ -165,7 +165,7 @@ final class SchoolRepository
         $hostWithPort = $port !== null ? strtolower($host) . ':' . $port : strtolower($host);
         $hostLower = strtolower($host);
 
-        $pdo = Database::connection();
+        $pdo = Database::connection($schoolCode);
         if ($pdo === null) {
             return false;
         }
@@ -204,7 +204,7 @@ final class SchoolRepository
         int $inputTokens,
         int $outputTokens
     ): void {
-        $pdo = Database::connection();
+        $pdo = Database::connection($schoolCode);
         if ($pdo === null) {
             return;
         }

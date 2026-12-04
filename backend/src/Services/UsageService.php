@@ -49,7 +49,7 @@ final class UsageService
     public static function getMonthlyTokenLimit(string $schoolCode): int
     {
         $defaultLimit = max(0, (int) Env::get('DEFAULT_MONTHLY_TOKEN_LIMIT', '1000000'));
-        $pdo = Database::connection();
+        $pdo = Database::connection($schoolCode);
         if ($pdo === null) {
             return $defaultLimit;
         }
@@ -71,7 +71,7 @@ final class UsageService
     public static function getCurrentMonthTokens(string $schoolCode): int
     {
         $code = strtoupper(trim($schoolCode));
-        $pdo = Database::connection();
+        $pdo = Database::connection($code);
         if ($pdo !== null) {
             try {
                 $stmt = $pdo->prepare(
