@@ -69,7 +69,7 @@ Paste this tag before `</body>` on any existing PHP, HTML, WordPress, Laravel, o
 
 ## 4. Protected Admin Endpoints (`ADMIN_API_KEY`)
 
-Document management endpoints (`/api/documents`, `/api/documents/upload`, `/api/documents/{id}`) and the token/cost estimator (`/api/usage/summary`) require `ADMIN_API_KEY` configured in `.env`.
+Document management endpoints (`/api/documents`, `/api/documents/upload`, `/api/documents/{id}`), cache clearing (`/api/cache/invalidate` — pass `school_code` or omit to clear all schools after ES/DB updates), and the token/cost estimator (`/api/usage/summary`) require `ADMIN_API_KEY` configured in `.env`.
 Send the admin key on every request using either header:
 ```http
 X-Admin-Key: your-admin-api-key
@@ -87,7 +87,8 @@ Authorization: Bearer your-admin-api-key
 - **Minimal token waste:**
   - `GEMINI_THINKING_BUDGET=0` disables hidden reasoning tokens on simple school FAQs.
   - Only the top `MAX_CONTEXT_SECTIONS=4` relevant school sections and last 4 turns (`400` chars each) are sent per request.
-  - Simple greetings (`hi`, `hello`, `നമസ്കാരം`) and repeated single-turn FAQs (`CHAT_CACHE_TTL_SECONDS=86400`) are answered with **0 AI tokens**.
+  - Simple greetings (`hi`, `hello`, `bye`, `നമസ്കാരം`, `നന്ദി`) and repeated standalone FAQs (`CHAT_CACHE_TTL_SECONDS=86400`) are answered with **0 AI tokens**.
+  - Set `ALLOW_VISITOR_FILE_UPLOADS=false` in `.env` (or `data-allow-uploads="false"` on `<script>`) on public school websites if you want to disable visitor PDF/image uploads and prevent large multi-token attachment requests.
   - Per-school `DEFAULT_MONTHLY_TOKEN_LIMIT=1000000` guards against runaway monthly bills.
 - **Live token & cost estimate:** Call `GET /api/usage/summary` (with `X-Admin-Key`) to inspect real `avg_input_per_ai_call`, `avg_output_per_ai_call`, cache savings %, and USD/INR projections per 1,000 chats.
 

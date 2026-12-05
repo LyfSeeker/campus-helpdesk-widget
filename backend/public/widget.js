@@ -1,14 +1,15 @@
 /**
- * GJ School AI Assistant — Standalone Embeddable Widget (v2.3)
+ * GJ School AI Assistant — Standalone Embeddable Widget (v2.4)
  * Usage on any PHP, Angular, HTML, or CMS website:
  *   <script src="https://ai.gjinfotech.net/widget.js" data-school="SCHOOL_001"></script>
  *
+ * Optional attributes: data-api-url, data-color, data-position, data-title, data-logo
  * Completely isolated via Shadow DOM — zero CSS or JS conflicts with host websites.
  */
 (function () {
   'use strict';
 
-  if (window.__gjSchoolAiWidgetLoaded) {
+  if (window.__gjSchoolAiWidgetLoaded && document.getElementById('gj-school-ai-widget-host')) {
     return;
   }
   window.__gjSchoolAiWidgetLoaded = true;
@@ -24,8 +25,18 @@
     }
   }
 
-  var schoolCode = (scriptEl && scriptEl.getAttribute('data-school')) || 'SCHOOL_001';
+  var rawSchool = (scriptEl && scriptEl.getAttribute('data-school')) || 'SCHOOL_001';
+  var schoolCode = String(rawSchool).trim().toUpperCase() || 'SCHOOL_001';
   var explicitApi = scriptEl && scriptEl.getAttribute('data-api-url');
+  var attrOverrides = {
+    primary_color: scriptEl && scriptEl.getAttribute('data-color'),
+    widget_position: scriptEl && scriptEl.getAttribute('data-position'),
+    assistant_name: scriptEl && scriptEl.getAttribute('data-title'),
+    assistant_subtitle: scriptEl && scriptEl.getAttribute('data-subtitle'),
+    logo_url: scriptEl && scriptEl.getAttribute('data-logo'),
+    welcome_message: scriptEl && scriptEl.getAttribute('data-welcome'),
+    allow_file_uploads: scriptEl && scriptEl.getAttribute('data-allow-uploads'),
+  };
   var apiBase = '';
 
   if (explicitApi) {
@@ -49,35 +60,168 @@
     document.head.appendChild(fontLink);
   }
 
+  var storageKey = 'gj_school_ai_' + schoolCode;
+  function loadStoredSession() {
+    try {
+      var raw = window.sessionStorage ? window.sessionStorage.getItem(storageKey) : null;
+      if (!raw) {
+        return null;
+      }
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return parsed;
+      }
+    } catch (_) {
+      // Ignore storage access errors in sandboxed iframes
+    }
+    return null;
+  }
+
+  function saveStoredSession(sessionId, messages) {
+    try {
+      if (!window.sessionStorage) {
+        return;
+      }
+      var cleanMessages = (messages || [])
+        .filter(function (m) { return !m.isError && !m.isStreaming; })
+        .slice(-30)
+        .map(function (m) {
+          return {
+            role: m.role,
+            content: m.content,
+            sources: m.sources || [],
+            attachments: m.attachments || [],
+          };
+        });
+      window.sessionStorage.setItem(
+        storageKey,
+        JSON.stringify({ sessionId: sessionId, messages: cleanMessages })
+      );
+    } catch (_) {
+      // Ignore storage quota / privacy errors
+    }
+  }
+
+  function clearStoredSession() {
+    try {
+      if (window.sessionStorage) {
+        window.sessionStorage.removeItem(storageKey);
+      }
+    } catch (_) {
+      // Ignore
+    }
+  }
+
+  var stored = loadStoredSession();
+  var isDemoSchool = schoolCode === 'SCHOOL_001';
+  var defaultFallbackLogo = apiBase + '/assets/gj-chatbot-logo.svg?v=3';
+
   var state = {
     isOpen: false,
     isLoading: false,
-    sessionId: 'sess_' + Math.random().toString(36).slice(2, 12),
-    messages: [],
+    sessionId: (stored && stored.sessionId) || ('sess_' + Math.random().toString(36).slice(2, 12)),
+    messages: (stored && Array.isArray(stored.messages) ? stored.messages : []),
     pendingFiles: [],
     fileWarning: '',
     streamTimer: null,
     finalizeStream: null,
     config: {
       school_code: schoolCode,
-      school_name: 'ABC Public School',
-      assistant_name: 'ABC Public School',
+      school_name: isDemoSchool ? 'ABC Public School' : 'School Helpdesk',
+      assistant_name: isDemoSchool ? 'ABC Public School' : 'School Helpdesk',
       assistant_subtitle: '',
-      logo_url: apiBase + '/assets/abc-school-logo.svg',
+      logo_url: defaultFallbackLogo,
       primary_color: '#1B4BB8',
       widget_position: 'bottom-right',
-      welcome_message:
-        'Hi there! Welcome to ABC Public School, Irinjalakuda. How can we help you today? Feel free to ask about admissions, fees, timings, bus routes, or facilities.',
-      suggested_questions: [
-        'Admission Information',
-        'Fee Structure',
-        'School Timings',
-        'School Facilities',
-        'Bus Routes & Transport',
-        'Contact & Location',
-      ],
+      welcome_message: isDemoSchool
+        ? 'Hi there! Welcome to ABC Public School, Irinjalakuda. How can we help you today? Feel free to ask about admissions, fees, timings, bus routes, or facilities.'
+        : 'Hello! Welcome to our 24/7 school helpdesk. Ask us about admissions, fee structure, timings, transport, or school facilities.',
+      suggested_questions: isDemoSchool
+        ? [
+            'Admission Information',
+            'Fee Structure',
+            'School Timings',
+            'School Facilities',
+            'Bus Routes & Transport',
+            'Contact & Location',
+          ]
+        : [
+            'Admission Information',
+            'Fee Structure',
+            'School Timings',
+            'Facilities & Contact',
+          ],
     },
   };
+
+  function applyAttributeOverrides(cfg) {
+    var next = Object.assign({}, cfg);
+    if (attrOverrides.primary_color) { next.primary_color = attrOverrides.primary_color; }
+    if (attrOverrides.widget_position) { next.widget_position = attrOverrides.widget_position; }
+    if (attrOverrides.assistant_name) { next.assistant_name = attrOverrides.assistant_name; }
+    if (attrOverrides.assistant_subtitle !== null && attrOverrides.assistant_subtitle !== undefined) {
+      next.assistant_subtitle = attrOverrides.assistant_subtitle;
+    }
+    if (attrOverrides.logo_url) { next.logo_url = attrOverrides.logo_url; }
+    if (attrOverrides.welcome_message) { next.welcome_message = attrOverrides.welcome_message; }
+    if (attrOverrides.allow_file_uploads !== null && attrOverrides.allow_file_uploads !== undefined) {
+      next.allow_file_uploads = !/^(false|0|no|off)$/i.test(String(attrOverrides.allow_file_uploads).trim());
+    }
+    return next;
+  }
+
+  state.config = applyAttributeOverrides(state.config);
+
+  function parseHexRgb(hex) {
+    var raw = String(hex || '').trim().replace(/^#/, '');
+    if (/^[0-9a-f]{3}$/i.test(raw)) {
+      raw = raw[0] + raw[0] + raw[1] + raw[1] + raw[2] + raw[2];
+    }
+    if (!/^[0-9a-f]{6}$/i.test(raw)) {
+      return { r: 27, g: 75, b: 184, hex: '#1B4BB8' };
+    }
+    return {
+      r: parseInt(raw.slice(0, 2), 16),
+      g: parseInt(raw.slice(2, 4), 16),
+      b: parseInt(raw.slice(4, 6), 16),
+      hex: '#' + raw.toUpperCase(),
+    };
+  }
+
+  function shiftRgb(rgb, ratio) {
+    var mix = function (ch) {
+      if (ratio < 0) {
+        return Math.max(0, Math.round(ch * (1 + ratio)));
+      }
+      return Math.min(255, Math.round(ch + (255 - ch) * ratio));
+    };
+    return 'rgb(' + mix(rgb.r) + ', ' + mix(rgb.g) + ', ' + mix(rgb.b) + ')';
+  }
+
+  function applyThemeColors(rootEl, primaryHex) {
+    var rgb = parseHexRgb(primaryHex);
+    rootEl.style.setProperty('--gj-primary', rgb.hex);
+    rootEl.style.setProperty('--gj-primary-dark', shiftRgb(rgb, -0.22));
+    rootEl.style.setProperty('--gj-primary-light', shiftRgb(rgb, 0.16));
+    rootEl.style.setProperty('--gj-primary-soft', 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',0.09)');
+    rootEl.style.setProperty('--gj-primary-ring', 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',0.42)');
+    rootEl.style.setProperty('--gj-primary-focus', 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',0.14)');
+    rootEl.style.setProperty('--gj-primary-shadow', 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',0.38)');
+  }
+
+  function resolveAssetUrl(url) {
+    var trimmed = String(url || '').trim();
+    if (!trimmed) {
+      return defaultFallbackLogo;
+    }
+    if (/^(https?:)?\/\//i.test(trimmed) || trimmed.indexOf('data:') === 0) {
+      return trimmed;
+    }
+    if (trimmed.charAt(0) === '/') {
+      return apiBase + trimmed;
+    }
+    return apiBase + '/' + trimmed;
+  }
 
   function createSvg(tag, attrs, children) {
     var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -101,10 +245,10 @@
       '.gj-launcher { position: fixed; right: 24px; bottom: 24px; z-index: 2147483000; transition: opacity .22s ease, transform .22s ease; }',
       '.gj-launcher.left { right: auto; left: 24px; }',
       '.gj-launcher.hidden { opacity: 0; pointer-events: none; transform: scale(.84) translateY(8px); }',
-      '.gj-fab { position: relative; width: 58px; height: 58px; border-radius: 50%; border: 1px solid rgba(255,255,255,.22); background: linear-gradient(135deg, #163e99 0%, var(--gj-primary, #1B4BB8) 55%, #2b66df 100%); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 1px rgba(255,255,255,.28), 0 12px 28px -6px rgba(22,62,153,.44), 0 4px 12px -2px rgba(15,23,42,.2); transition: transform .28s cubic-bezier(.34,1.56,.64,1), box-shadow .25s ease, filter .2s ease; outline: none; }',
-      '.gj-fab-ring { position: absolute; inset: -3px; border-radius: 50%; border: 2px solid rgba(43,102,223,.45); opacity: 0; transform: scale(.95); pointer-events: none; }',
+      '.gj-fab { position: relative; width: 58px; height: 58px; border-radius: 50%; border: 1px solid rgba(255,255,255,.22); background: linear-gradient(135deg, var(--gj-primary-dark, #163e99) 0%, var(--gj-primary, #1B4BB8) 55%, var(--gj-primary-light, #2b66df) 100%); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 1px rgba(255,255,255,.28), 0 12px 28px -6px var(--gj-primary-shadow, rgba(22,62,153,.44)), 0 4px 12px -2px rgba(15,23,42,.2); transition: transform .28s cubic-bezier(.34,1.56,.64,1), box-shadow .25s ease, filter .2s ease; outline: none; }',
+      '.gj-fab-ring { position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--gj-primary-ring, rgba(43,102,223,.45)); opacity: 0; transform: scale(.95); pointer-events: none; }',
       '.gj-fab:hover .gj-fab-ring { animation: gjRing 1.5s cubic-bezier(.22,1,.36,1) infinite; }',
-      '.gj-fab:hover { transform: scale(1.08) translateY(-3px); filter: brightness(1.06); box-shadow: inset 0 1px 1px rgba(255,255,255,.35), 0 18px 34px -6px rgba(27,75,184,.5), 0 8px 18px -4px rgba(15,23,42,.22); }',
+      '.gj-fab:hover { transform: scale(1.08) translateY(-3px); filter: brightness(1.06); box-shadow: inset 0 1px 1px rgba(255,255,255,.35), 0 18px 34px -6px var(--gj-primary-shadow, rgba(27,75,184,.5)), 0 8px 18px -4px rgba(15,23,42,.22); }',
       '.gj-fab:active { transform: scale(.96); }',
       '.gj-fab svg { transition: transform .28s cubic-bezier(.34,1.56,.64,1); }',
       '.gj-fab:hover svg { transform: scale(1.06) rotate(-5deg); }',
@@ -120,8 +264,9 @@
       '.gj-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.2); backdrop-filter: blur(2px); opacity: 0; pointer-events: none; z-index: 2147483001; transition: opacity .26s ease; }',
       '.gj-backdrop.open { opacity: 1; pointer-events: auto; }',
       '.gj-sidebar { position: fixed; top: 14px; right: 14px; bottom: 14px; width: 396px; max-width: calc(100vw - 28px); height: calc(100vh - 28px); height: calc(100dvh - 28px); background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; box-shadow: 0 24px 48px -12px rgba(15,23,42,.22), 0 0 0 1px rgba(15,23,42,.04); z-index: 2147483002; display: flex; flex-direction: column; overflow: hidden; transform: translateX(calc(100% + 28px)); visibility: hidden; transition: transform .32s cubic-bezier(.22,1,.36,1), visibility .32s ease; }',
+      '.gj-sidebar.left { right: auto; left: 14px; transform: translateX(calc(-100% - 28px)); }',
       '.gj-sidebar.open { transform: translateX(0); visibility: visible; }',
-      '.gj-header { position: relative; z-index: 5; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; background: linear-gradient(135deg, #163e99 0%, var(--gj-primary, #1B4BB8) 55%, #2b66df 100%); color: #fff; border-top-left-radius: 20px; border-top-right-radius: 20px; overflow: visible; }',
+      '.gj-header { position: relative; z-index: 5; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; background: linear-gradient(135deg, var(--gj-primary-dark, #163e99) 0%, var(--gj-primary, #1B4BB8) 55%, var(--gj-primary-light, #2b66df) 100%); color: #fff; border-top-left-radius: 20px; border-top-right-radius: 20px; overflow: visible; }',
       '.gj-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }',
       '.gj-logo { width: 36px; height: 36px; border-radius: 50%; background: #fff; padding: 3px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(15,23,42,.16); }',
       '.gj-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }',
@@ -135,7 +280,7 @@
       '.gj-footer { flex-shrink: 0; background: #fff; border-top: 1px solid #e2e8f0; padding: 9px 14px 10px; }',
       '.gj-qstrip { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }',
       '.gj-qpill { background: #f8fafc; border: 1px solid #e2e8f0; color: #334155; font-size: 11.75px; font-weight: 500; letter-spacing: -.01em; line-height: 1.25; padding: 5px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: all .15s ease; }',
-      '.gj-qpill:hover:not(:disabled) { background: #eff6ff; border-color: var(--gj-primary, #1B4BB8); color: var(--gj-primary, #1B4BB8); transform: translateY(-1px); }',
+      '.gj-qpill:hover:not(:disabled) { background: var(--gj-primary-soft, #eff6ff); border-color: var(--gj-primary, #1B4BB8); color: var(--gj-primary, #1B4BB8); transform: translateY(-1px); }',
       '.gj-qpill:disabled { opacity: .55; cursor: not-allowed; }',
       '.gj-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px 16px 18px; background: #f8fafc; scroll-behavior: smooth; }',
       '.gj-msgs { display: flex; flex-direction: column; gap: 13px; }',
@@ -147,7 +292,7 @@
       '.gj-row.user { justify-content: flex-end; }',
       '.gj-row.assistant { justify-content: flex-start; }',
       '.gj-bubble { max-width: 82%; padding: 11px 14px; border-radius: 16px; font-size: 13.75px; line-height: 1.58; word-break: break-word; }',
-      '.gj-bubble.user { background: linear-gradient(135deg, #163e99 0%, var(--gj-primary, #1B4BB8) 55%, #2b66df 100%); color: #fff; border-bottom-right-radius: 4px; box-shadow: 0 4px 12px rgba(27,75,184,.22); }',
+      '.gj-bubble.user { background: linear-gradient(135deg, var(--gj-primary-dark, #163e99) 0%, var(--gj-primary, #1B4BB8) 55%, var(--gj-primary-light, #2b66df) 100%); color: #fff; border-bottom-right-radius: 4px; box-shadow: 0 4px 12px var(--gj-primary-shadow, rgba(27,75,184,.22)); }',
       '.gj-bubble.ai { background: #fff; color: #0f172a; border: 1px solid #e2e8f0; border-bottom-left-radius: 4px; }',
       '.gj-bubble.err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; border-bottom-left-radius: 4px; }',
       '.gj-ufiles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }',
@@ -172,15 +317,15 @@
       '.gj-frem { border: none; background: transparent; color: #475569; font-size: 15px; cursor: pointer; padding: 0 2px; line-height: 1; }',
       '.gj-fwarn { font-size: 11.5px; color: #b91c1c; margin-bottom: 6px; }',
       '.gj-input-box { display: flex; align-items: flex-end; gap: 6px; background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 6px; }',
-      '.gj-input-box:focus-within { background: #fff; border-color: var(--gj-primary, #1B4BB8); box-shadow: 0 0 0 3px rgba(27,75,184,.12); }',
+      '.gj-input-box:focus-within { background: #fff; border-color: var(--gj-primary, #1B4BB8); box-shadow: 0 0 0 3px var(--gj-primary-focus, rgba(27,75,184,.12)); }',
       '.gj-attach { width: 34px; height: 36px; flex-shrink: 0; border: none; border-radius: 10px; background: transparent; color: #64748b; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }',
       '.gj-attach:hover:not(:disabled) { background: #e2e8f0; color: var(--gj-primary, #1B4BB8); }',
       '.gj-attach:disabled { opacity: .45; cursor: not-allowed; }',
       '.gj-textarea { flex: 1 1 auto; border: none; background: transparent; resize: none; outline: none; font-size: 13.75px; line-height: 1.45; color: #0f172a; max-height: 110px; padding: 6px 2px; }',
-      '.gj-send { width: 36px; height: 36px; flex-shrink: 0; border: none; border-radius: 12px; background: linear-gradient(135deg, #163e99 0%, var(--gj-primary, #1B4BB8) 55%, #2b66df 100%); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }',
+      '.gj-send { width: 36px; height: 36px; flex-shrink: 0; border: none; border-radius: 12px; background: linear-gradient(135deg, var(--gj-primary-dark, #163e99) 0%, var(--gj-primary, #1B4BB8) 55%, var(--gj-primary-light, #2b66df) 100%); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }',
       '.gj-send:disabled { background: #cbd5e1; cursor: not-allowed; }',
       '.gj-powered { flex-shrink: 0; background: #fff; padding: 5px 12px 7px; text-align: center; font-size: 10.5px; color: #94a3b8; }',
-      '@media (max-width: 640px) { .gj-launcher { right: 16px; bottom: 16px; } .gj-tooltip { display: none; } .gj-qstrip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; } .gj-qstrip::-webkit-scrollbar { display: none; } .gj-sidebar { top: 0; right: 0; bottom: 0; width: 100vw; max-width: 100vw; height: 100dvh; border-radius: 0; border: none; transform: translateX(100%); } .gj-header { border-top-left-radius: 0; border-top-right-radius: 0; } }'
+      '@media (max-width: 640px) { .gj-launcher { right: 16px; bottom: 16px; } .gj-launcher.left { right: auto; left: 16px; } .gj-tooltip { display: none; } .gj-qstrip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; } .gj-qstrip::-webkit-scrollbar { display: none; } .gj-sidebar { top: 0; right: 0; bottom: 0; width: 100vw; max-width: 100vw; height: 100dvh; border-radius: 0; border: none; transform: translateX(100%); } .gj-sidebar.left { left: 0; right: 0; transform: translateX(-100%); } .gj-header { border-top-left-radius: 0; border-top-right-radius: 0; } }'
     ].join('\n');
   }
 
@@ -416,17 +561,31 @@
 
     function applyConfig() {
       var cfg = state.config;
-      root.style.setProperty('--gj-primary', cfg.primary_color || '#1B4BB8');
-      titleEl.textContent = cfg.assistant_name || 'ABC Public School';
+      applyThemeColors(root, cfg.primary_color || '#1B4BB8');
+      titleEl.textContent = cfg.assistant_name || cfg.school_name || 'School Helpdesk';
       subtitleEl.textContent = cfg.assistant_subtitle || '';
       subtitleEl.style.display = cfg.assistant_subtitle ? 'block' : 'none';
-      launcher.classList.toggle('left', cfg.widget_position === 'bottom-left');
+      var isLeft = cfg.widget_position === 'bottom-left';
+      launcher.classList.toggle('left', isLeft);
+      sidebar.classList.toggle('left', isLeft);
 
       logoBox.innerHTML = '';
       var img = document.createElement('img');
-      img.src = apiBase + '/assets/gj-chatbot-logo.svg?v=3';
-      img.alt = 'Help Desk';
+      img.src = resolveAssetUrl(cfg.logo_url);
+      img.alt = (cfg.assistant_name || cfg.school_name || 'School') + ' Logo';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = function () {
+        img.onerror = null;
+        img.src = defaultFallbackLogo;
+      };
       logoBox.appendChild(img);
+      var uploadsAllowed = cfg.allow_file_uploads !== false;
+      attachBtn.style.display = uploadsAllowed ? 'inline-flex' : 'none';
+      if (!uploadsAllowed && state.pendingFiles.length) {
+        state.pendingFiles = [];
+        renderPendingFiles();
+        updateInputState();
+      }
       renderQuickStrip();
     }
 
@@ -669,6 +828,7 @@
           content: text,
           sources: sources || [],
         });
+        saveStoredSession(state.sessionId, state.messages);
         renderMessages();
         return;
       }
@@ -691,6 +851,7 @@
         msg.content = text;
         msg.sources = sources || [];
         msg.isStreaming = false;
+        saveStoredSession(state.sessionId, state.messages);
         renderMessages();
       };
       state.finalizeStream = finish;
@@ -723,7 +884,7 @@
 
       var history = state.messages
         .filter(function (m) { return !m.isError; })
-        .slice(-6)
+        .slice(-4)
         .map(function (m) { return { role: m.role, content: m.content }; });
 
       if (!skipUserAppend) {
@@ -732,11 +893,13 @@
           content: trimmed || 'Please review the attached file(s).',
           attachments: attached.map(function (f) { return f.name; }),
         });
+        saveStoredSession(state.sessionId, state.messages);
       }
       state.isLoading = true;
       updateInputState();
       renderMessages();
 
+      var chatUrl = apiBase + '/api/chat?school=' + encodeURIComponent(schoolCode);
       var reqPromise;
       if (attached.length > 0) {
         var fd = new FormData();
@@ -745,11 +908,18 @@
         fd.append('session_id', state.sessionId);
         fd.append('history', JSON.stringify(history));
         attached.forEach(function (f) { fd.append('files[]', f); });
-        reqPromise = fetch(apiBase + '/api/chat', { method: 'POST', body: fd });
-      } else {
-        reqPromise = fetch(apiBase + '/api/chat', {
+        reqPromise = fetch(chatUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'X-School-Code': schoolCode },
+          body: fd,
+        });
+      } else {
+        reqPromise = fetch(chatUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-School-Code': schoolCode,
+          },
           body: JSON.stringify({
             school_code: schoolCode,
             message: trimmed,
@@ -761,12 +931,21 @@
 
       var streamedOk = false;
       reqPromise
-        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          return r.text().then(function (rawText) {
+            try {
+              return JSON.parse(rawText);
+            } catch (_) {
+              throw new Error('Server returned an unexpected response (HTTP ' + r.status + ').');
+            }
+          });
+        })
         .then(function (json) {
           if (!json || !json.success || !json.data) {
             throw new Error((json && json.error && json.error.message) || 'Request failed');
           }
           state.sessionId = json.data.session_id || state.sessionId;
+          saveStoredSession(state.sessionId, state.messages);
           state.isLoading = false;
           updateInputState();
           streamAssistantReply(json.data.reply, json.data.sources || []);
@@ -833,6 +1012,7 @@
       state.finalizeStream = null;
       state.messages = [];
       state.sessionId = 'sess_' + Math.random().toString(36).slice(2, 12);
+      clearStoredSession();
       renderMessages();
     });
     document.addEventListener('keydown', function (e) {
@@ -859,13 +1039,17 @@
     applyConfig();
     renderMessages();
 
-    fetch(apiBase + '/api/widget/config?school=' + encodeURIComponent(schoolCode))
+    fetch(apiBase + '/api/widget/config?school=' + encodeURIComponent(schoolCode), {
+      headers: { 'X-School-Code': schoolCode },
+    })
       .then(function (r) { return r.json(); })
       .then(function (json) {
         if (json && json.success && json.data) {
-          state.config = json.data;
+          state.config = applyAttributeOverrides(json.data);
           applyConfig();
           renderMessages();
+        } else if (json && json.error && window.console && console.warn) {
+          console.warn('[GJ School AI Widget]', schoolCode + ':', json.error.message || 'Config load failed');
         }
       })
       .catch(function () {

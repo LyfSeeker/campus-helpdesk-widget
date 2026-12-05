@@ -53,5 +53,6 @@ If `widget.js` is served from a separate CDN domain from the API:
 
 - `data-school` *(required)*: Unique school identifier (`SCHOOL_001`, `SCHOOL_002`, etc.).
 - `data-api-url` *(optional)*: Explicit backend API base URL if hosted on a different origin from `widget.js`.
+- `data-color`, `data-position` (`bottom-right` | `bottom-left`), `data-title`, `data-subtitle`, `data-logo`, `data-welcome`, `data-allow-uploads` (`true` | `false`) *(optional)*: Override school branding or upload toggle per page directly in HTML if needed; otherwise loaded automatically from `/api/widget/config`.
 - **Shadow DOM Isolation:** `widget.js` mounts inside `#gj-school-ai-widget-host` using a Shadow DOM root, so host website CSS (Bootstrap, Tailwind, custom school themes) will never break the chatbot UI, and chatbot styles will never leak onto host websites.
 - **Security:** AI API keys remain strictly on the PHP backend inside `.env` and are never exposed in frontend code.

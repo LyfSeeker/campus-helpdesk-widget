@@ -11,7 +11,6 @@ use GjSchoolAi\Services\AI\AIProviderFactory;
 use GjSchoolAi\Services\AI\AIProviderInterface;
 use GjSchoolAi\Services\AI\GeminiProvider;
 use GjSchoolAi\Services\DocumentExtractor;
-use GjSchoolAi\Services\KnowledgeStoreService;
 use GjSchoolAi\Services\ResponseCacheService;
 use GjSchoolAi\Services\SchoolRepository;
 use GjSchoolAi\Services\UsageService;
@@ -37,6 +36,10 @@ final class ChatController
         }
 
         $uploadedFiles = $this->normalizeUploadedFiles();
+
+        if ($uploadedFiles !== [] && !Env::bool('ALLOW_VISITOR_FILE_UPLOADS', true)) {
+            Response::error('File attachments are disabled on this school widget.', 403, 'UPLOADS_DISABLED');
+        }
 
         if ($message === '' && $uploadedFiles === []) {
             Response::error('Please type a message or attach a file.', 422, 'VALIDATION_ERROR');
@@ -83,8 +86,8 @@ final class ChatController
             ]);
         }
 
-        // 2. Instant 0-token response cache for stateless FAQ/chip questions during admission surges
-        $isCacheable = $uploadedFiles === [] && (!is_array($rawHistory) || $rawHistory === []);
+        // 2. Instant 0-token response cache for standalone FAQ/chip queries (even after prior turns)
+        $isCacheable = $uploadedFiles === [] && $this->isStandaloneCacheableQuery($message, $rawHistory, $schoolConfig);
         $cache = new ResponseCacheService();
         if ($isCacheable && ($cached = $cache->get($schoolCode, $message)) !== null) {
             UsageService::logAiUsage($schoolCode, 'cache', $cached['model'], 0, 0, 'cache_hit');
@@ -127,16 +130,10 @@ final class ChatController
             Response::error($e->getMessage(), 422, 'INVALID_ATTACHMENT');
         }
 
-        $knowledgeStore = new KnowledgeStoreService();
-        $uploadedSections = $knowledgeStore->retrieveRelevantSections($schoolCode, $message, 4);
-        $allCandidateSections = array_merge($uploadedSections, $repo->getKnowledgeSections($schoolCode));
         $maxSections = max(2, (int) Env::get('MAX_CONTEXT_SECTIONS', '4'));
-        $selectedSections = $this->selectRelevantSections(
-            $repo,
-            $allCandidateSections,
-            $message,
-            $maxSections
-        );
+        $knowledge = $repo->searchKnowledgeSections($schoolCode, $message, $maxSections);
+        $selectedSections = $knowledge['selected'];
+        $allCandidateSections = $knowledge['pool'];
 
         if ($providers !== [] && UsageService::isWithinMonthlyQuota($schoolCode)) {
             $primaryName = $providers[0]['name'];
@@ -455,7 +452,7 @@ PROMPT;
             ],
         ]);
 
-        $parsed = json_decode($response['text'], true);
+        $parsed = $this->decodeProviderJson((string) ($response['text'] ?? ''));
         if (!is_array($parsed) || empty($parsed['answer'])) {
             return [
                 'answer' => $response['text'] !== '' ? $response['text'] : $fallbackPhrase,
@@ -526,44 +523,79 @@ PROMPT;
         if (in_array($clean, ['hi', 'hello', 'hey', 'hai', 'good morning', 'good afternoon', 'good evening'], true)) {
             return "Hello! Welcome to {$name}'s 24/7 support desk. How can I help you today? Feel free to ask about admissions, fees, timings, bus routes, or facilities.";
         }
-        if (in_array($clean, ['thanks', 'thank you', 'ok thank you', 'thank u'], true)) {
+        if (in_array($clean, ['thanks', 'thank you', 'ok thank you', 'thank u', 'ok thanks'], true)) {
             return "You're welcome! Let me know anytime if you need help with admissions, timings, transport, or anything else at {$name}.";
+        }
+        if (in_array($clean, ['bye', 'goodbye', 'good bye', 'see you', 'good night', 'ok', 'okay'], true)) {
+            return "Thank you for visiting {$name}'s helpdesk! Feel free to reach out anytime if you have more questions.";
         }
         if (in_array($clean, ['നമസ്കാരം', 'ഹലോ', 'ഹായ്'], true)) {
             return "നമസ്കാരം! {$name}-ന്റെ 24/7 ഹെൽപ്പ് ഡെസ്കിലേക്ക് സ്വാഗതം. അഡ്മിഷൻ, ഫീസ്, സ്കൂൾ സമയം, ബസ് റൂട്ടുകൾ എന്നിവയെക്കുറിച്ച് ചോദിക്കാവുന്നതാണ്.";
+        }
+        if (in_array($clean, ['നന്ദി', 'ബൈ'], true)) {
+            return "സന്തോഷം! {$name}-നെക്കുറിച്ച് കൂടുതൽ വിവരങ്ങൾ ആവശ്യമുണ്ടെങ്കിൽ എപ്പോൾ വേണമെങ്കിലും ചോദിക്കാവുന്നതാണ്.";
         }
 
         return null;
     }
 
     /**
-     * Select only the most relevant knowledge sections for this question to minimize prompt tokens.
+     * Allow 0-token FAQ caching on standalone questions & suggested chips even after earlier chat turns.
      *
-     * @param array<int, array{source: string, content: string}> $sections
-     * @return array<int, array{source: string, content: string}>
+     * @param array<string, mixed> $schoolConfig
      */
-    private function selectRelevantSections(
-        SchoolRepository $repo,
-        array $sections,
-        string $query,
-        int $limit
-    ): array {
-        if (count($sections) <= $limit) {
-            return $sections;
+    private function isStandaloneCacheableQuery(string $message, mixed $rawHistory, array $schoolConfig): bool
+    {
+        if (!is_array($rawHistory) || $rawHistory === []) {
+            return true;
         }
 
-        $profile = null;
-        $rest = [];
-        foreach ($sections as $sec) {
-            if ($profile === null && str_contains(mb_strtolower($sec['source']), 'profile')) {
-                $profile = $sec;
-                continue;
+        $msgLower = mb_strtolower(trim($message));
+        foreach ((array) ($schoolConfig['suggested_questions'] ?? []) as $chip) {
+            if (is_string($chip) && mb_strtolower(trim($chip)) === $msgLower) {
+                return true;
             }
-            $rest[] = $sec;
         }
 
-        $remaining = max(1, $limit - ($profile !== null ? 1 : 0));
-        $ranked = $repo->rankMatchingSections($rest, $query, $remaining, 0.0);
-        return $profile !== null ? array_merge([$profile], $ranked) : $ranked;
+        if (mb_strlen($msgLower) < 4) {
+            return false;
+        }
+
+        // Skip cache for contextual follow-up phrases that rely on previous messages
+        if (preg_match('/^(?:and|also|what about|how about|more|tell me more|explain|elaborate|clarify|yes|no|same|why)\b/iu', $msgLower) === 1) {
+            return false;
+        }
+        if (preg_match('/\b(?:it|its|that|this|those|these|they|them|there|above|previous|earlier|same)\b/iu', $msgLower) === 1) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Decode strict JSON or markdown-fenced JSON returned by Gemini/OpenAI/Ollama models.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function decodeProviderJson(string $raw): ?array
+    {
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $decoded = json_decode($trimmed, true);
+        if (is_array($decoded)) {
+            return $decoded;
+        }
+
+        if (preg_match('/```(?:json)?\s*(\{.*\})\s*```/is', $trimmed, $m) === 1) {
+            $decoded = json_decode($m[1], true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+
+        return null;
     }
 }

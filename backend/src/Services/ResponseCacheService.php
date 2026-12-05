@@ -121,6 +121,27 @@ final class ResponseCacheService
         }
     }
 
+    public function invalidateAll(): int
+    {
+        if (!is_dir($this->cacheRoot)) {
+            return 0;
+        }
+        $dirs = glob($this->cacheRoot . '/*', GLOB_ONLYDIR);
+        if ($dirs === false) {
+            return 0;
+        }
+        $count = 0;
+        foreach ($dirs as $dir) {
+            $name = basename($dir);
+            if ($name === 'snapshots' || $name === '' || $name[0] === '.') {
+                continue;
+            }
+            $this->invalidateSchool($name);
+            $count++;
+        }
+        return $count;
+    }
+
     private function cacheFile(string $schoolCode, string $question): string
     {
         $cleanCode = preg_replace('/[^A-Z0-9_]/', '', strtoupper(trim($schoolCode))) ?: 'SCHOOL_001';
@@ -133,6 +154,22 @@ final class ResponseCacheService
         $q = mb_strtolower(trim($question));
         $q = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $q) ?? $q;
         $q = preg_replace('/\s+/u', ' ', $q) ?? $q;
-        return trim($q);
+        $q = trim($q);
+
+        // Collapse common FAQ question wrappers (e.g., "what is the fee structure" -> "fee structure")
+        // so quick-chip taps and typed variations share the same 0-token cache entry.
+        $stripped = preg_replace(
+            '/^(?:please\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:tell me|let me know|give me|share|what is|what are|where is|explain|details of|details about|info on|information on|information about|about)\s+(?:the\s+|our\s+|your\s+|school\s+)?/u',
+            '',
+            $q
+        );
+        if (is_string($stripped)) {
+            $stripped = trim($stripped);
+            if (mb_strlen($stripped) >= 5) {
+                $q = $stripped;
+            }
+        }
+
+        return $q;
     }
 }

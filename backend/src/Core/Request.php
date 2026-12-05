@@ -23,6 +23,10 @@ final class Request
         $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
         $uri = $_SERVER['REQUEST_URI'] ?? '/';
         $path = parse_url($uri, PHP_URL_PATH) ?: '/';
+        $scriptDir = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '')));
+        if ($scriptDir !== '' && $scriptDir !== '/' && $scriptDir !== '.' && str_starts_with($path, $scriptDir)) {
+            $path = substr($path, strlen($scriptDir)) ?: '/';
+        }
         $path = rtrim($path, '/') ?: '/';
 
         $rawBody = file_get_contents('php://input');

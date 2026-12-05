@@ -51,7 +51,11 @@ final class SchoolRepository
 
                 if (is_array($row)) {
                     $mapped = $this->mapDbConfigRow($row);
-                    $this->writeSnapshot($code, ['config' => $mapped]);
+                    $domains = $this->fetchActiveDomains($pdo, $code);
+                    $this->writeSnapshot($code, [
+                        'config' => $mapped,
+                        'domains' => $domains,
+                    ]);
                     return $mapped;
                 }
             } catch (Throwable $e) {
@@ -150,6 +154,40 @@ final class SchoolRepository
     }
 
     /**
+     * Retrieve top relevant knowledge sections for a school query (single hook for MySQL/files/ES).
+     *
+     * @return array{
+     *   selected: array<int, array{source: string, content: string}>,
+     *   pool: array<int, array{source: string, content: string}>
+     * }
+     */
+    public function searchKnowledgeSections(string $schoolCode, string $query, int $limit): array
+    {
+        $uploadedSections = (new KnowledgeStoreService())->retrieveRelevantSections($schoolCode, $query, $limit);
+        $pool = array_merge($uploadedSections, $this->getKnowledgeSections($schoolCode));
+
+        if (count($pool) <= $limit) {
+            return ['selected' => $pool, 'pool' => $pool];
+        }
+
+        $profile = null;
+        $rest = [];
+        foreach ($pool as $sec) {
+            if ($profile === null && str_contains(mb_strtolower($sec['source']), 'profile')) {
+                $profile = $sec;
+                continue;
+            }
+            $rest[] = $sec;
+        }
+
+        $remaining = max(1, $limit - ($profile !== null ? 1 : 0));
+        $ranked = $this->rankMatchingSections($rest, $query, $remaining, 0.0);
+        $selected = $profile !== null ? array_merge([$profile], $ranked) : $ranked;
+
+        return ['selected' => $selected, 'pool' => $pool];
+    }
+
+    /**
      * Multi-school offline FAQ & document fallback used when AI providers fail or reach quota.
      *
      * @param array<string, mixed> $schoolConfig
@@ -229,6 +267,7 @@ final class SchoolRepository
             }
             $keywords[] = $tok;
         }
+        $keywords = $this->expandMultilingualKeywords($keywords, $qLower);
         if ($keywords === []) {
             $keywords = array_values(array_unique(array_filter(
                 $tokens,
@@ -281,33 +320,140 @@ final class SchoolRepository
             return false;
         }
         $port = parse_url($origin, PHP_URL_PORT);
-        $hostWithPort = $port !== null ? strtolower($host) . ':' . $port : strtolower($host);
         $hostLower = strtolower($host);
+        $hostWithPort = $port !== null ? $hostLower . ':' . $port : $hostLower;
+        $altHost = str_starts_with($hostLower, 'www.')
+            ? substr($hostLower, 4)
+            : 'www.' . $hostLower;
+        $altHostWithPort = $port !== null ? $altHost . ':' . $port : $altHost;
+        $cleanCode = $schoolCode !== null && trim($schoolCode) !== ''
+            ? strtoupper(trim($schoolCode))
+            : null;
 
-        $pdo = Database::connection($schoolCode);
-        if ($pdo === null) {
-            return false;
+        $pdo = Database::connection($cleanCode);
+        if ($pdo !== null) {
+            try {
+                $sql = 'SELECT d.domain
+                        FROM school_domains d
+                        INNER JOIN schools s ON s.id = d.school_id
+                        WHERE s.status = :s_status AND d.status = :d_status';
+                $params = [
+                    ':s_status' => 'active',
+                    ':d_status' => 'active',
+                ];
+                if ($cleanCode !== null) {
+                    $sql .= ' AND UPPER(s.school_code) = :code';
+                    $params[':code'] = $cleanCode;
+                }
+
+                $stmt = $pdo->prepare($sql);
+                $stmt->execute($params);
+                $rows = $stmt->fetchAll(PDO::FETCH_COLUMN);
+                if (is_array($rows) && $this->matchesDomainList($rows, $hostLower, $hostWithPort, $altHost, $altHostWithPort)) {
+                    return true;
+                }
+            } catch (Throwable) {
+                // Fall through to snapshot domains if DB query fails
+            }
         }
 
+        if ($cleanCode !== null) {
+            $snap = $this->readSnapshot($cleanCode);
+            $snapDomains = $snap['domains'] ?? null;
+            if (is_array($snapDomains) && $this->matchesDomainList($snapDomains, $hostLower, $hostWithPort, $altHost, $altHostWithPort)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function fetchActiveDomains(PDO $pdo, string $schoolCode): array
+    {
         try {
             $stmt = $pdo->prepare(
-                'SELECT 1
+                'SELECT d.domain
                  FROM school_domains d
                  INNER JOIN schools s ON s.id = d.school_id
-                 WHERE s.status = :s_status AND d.status = :d_status
-                   AND LOWER(d.domain) IN (:h1, :h2)
-                 LIMIT 1'
+                 WHERE UPPER(s.school_code) = :code AND s.status = :s_status AND d.status = :d_status'
             );
             $stmt->execute([
+                ':code' => $schoolCode,
                 ':s_status' => 'active',
                 ':d_status' => 'active',
-                ':h1' => $hostLower,
-                ':h2' => $hostWithPort,
             ]);
-            return $stmt->fetchColumn() !== false;
+            $rows = $stmt->fetchAll(PDO::FETCH_COLUMN);
+            return is_array($rows) ? array_values(array_map('strval', $rows)) : [];
         } catch (Throwable) {
-            return false;
+            return [];
         }
+    }
+
+    /**
+     * @param array<int, mixed> $domains
+     */
+    private function matchesDomainList(
+        array $domains,
+        string $hostLower,
+        string $hostWithPort,
+        string $altHost,
+        string $altHostWithPort
+    ): bool {
+        $candidates = array_unique([$hostLower, $hostWithPort, $altHost, $altHostWithPort]);
+        foreach ($domains as $raw) {
+            $pattern = strtolower(trim((string) $raw));
+            if ($pattern === '') {
+                continue;
+            }
+            if (in_array($pattern, $candidates, true)) {
+                return true;
+            }
+            if (str_starts_with($pattern, '*.')) {
+                $base = substr($pattern, 2);
+                if ($base !== '' && ($hostLower === $base || str_ends_with($hostLower, '.' . $base))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Expand common Malayalam / Manglish school keywords to English equivalents for section ranking.
+     *
+     * @param array<int, string> $keywords
+     * @return array<int, string>
+     */
+    private function expandMultilingualKeywords(array $keywords, string $queryLower): array
+    {
+        $map = [
+            'ഫീസ്' => ['fee', 'fees', 'tuition'],
+            'അഡ്മിഷൻ' => ['admission', 'admissions', 'apply'],
+            'പ്രവേശനം' => ['admission', 'admissions'],
+            'സമയം' => ['timing', 'timings', 'hours'],
+            'ബസ്' => ['bus', 'transport', 'route'],
+            'യാത്ര' => ['bus', 'transport'],
+            'ട്രാൻസ്പോർട്ട്' => ['transport', 'bus'],
+            'ഫോൺ' => ['contact', 'phone', 'email'],
+            'വിലാസം' => ['contact', 'address', 'location'],
+            'ബന്ധപ്പെട' => ['contact', 'phone', 'email'],
+            'സൗകര്യ' => ['facilities', 'facility', 'library', 'lab'],
+            'അവധി' => ['holiday', 'vacation', 'calendar'],
+            'പ്രിൻസിപ്പൽ' => ['principal', 'contact'],
+        ];
+
+        foreach ($map as $needle => $expansions) {
+            if (str_contains($queryLower, $needle)) {
+                foreach ($expansions as $exp) {
+                    $keywords[] = $exp;
+                }
+            }
+        }
+
+        return array_values(array_unique($keywords));
     }
 
     public function recordChatInteraction(
