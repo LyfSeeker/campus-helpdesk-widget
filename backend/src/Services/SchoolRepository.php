@@ -154,7 +154,7 @@ final class SchoolRepository
     }
 
     /**
-     * Retrieve top relevant knowledge sections for a school query (single hook for MySQL/files/ES).
+     * Retrieve top relevant knowledge sections for a school query (MySQL/files/Elasticsearch).
      *
      * @return array{
      *   selected: array<int, array{source: string, content: string}>,
@@ -163,8 +163,19 @@ final class SchoolRepository
      */
     public function searchKnowledgeSections(string $schoolCode, string $query, int $limit): array
     {
+        $driver = strtolower(trim((string) Env::get('KNOWLEDGE_DRIVER', 'auto')));
+        $es = new ElasticsearchKnowledgeService();
+        $esSections = [];
+        if ($es->isConfigured() && in_array($driver, ['auto', 'elasticsearch', 'hybrid'], true)) {
+            $esSections = $es->search($schoolCode, $query, $limit);
+        }
+
         $uploadedSections = (new KnowledgeStoreService())->retrieveRelevantSections($schoolCode, $query, $limit);
-        $pool = array_merge($uploadedSections, $this->getKnowledgeSections($schoolCode));
+        if ($driver === 'elasticsearch' && $esSections !== []) {
+            $pool = array_merge($esSections, $uploadedSections);
+        } else {
+            $pool = array_merge($esSections, $uploadedSections, $this->getKnowledgeSections($schoolCode));
+        }
 
         if (count($pool) <= $limit) {
             return ['selected' => $pool, 'pool' => $pool];

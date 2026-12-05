@@ -9,6 +9,7 @@ use GjSchoolAi\Config\Env;
 use GjSchoolAi\Core\Request;
 use GjSchoolAi\Core\Response;
 use GjSchoolAi\Services\AI\AIProviderFactory;
+use GjSchoolAi\Services\ElasticsearchKnowledgeService;
 
 final class HealthController
 {
@@ -16,6 +17,7 @@ final class HealthController
     {
         $dbConnected = Database::connection() !== null;
         $resolvedAi = AIProviderFactory::resolve();
+        $esConfigured = (new ElasticsearchKnowledgeService())->isConfigured();
 
         Response::json([
             'success' => true,
@@ -23,6 +25,8 @@ final class HealthController
             'status' => 'ok',
             'phase' => 'Phase 1-3 (Multi-Provider AI + Standalone Widget)',
             'database_connected' => $dbConnected,
+            'knowledge_driver' => Env::get('KNOWLEDGE_DRIVER', 'auto'),
+            'elasticsearch_configured' => $esConfigured,
             'ai_provider_setting' => Env::get('AI_PROVIDER', 'auto'),
             'active_ai_provider' => $resolvedAi['name'],
             'active_model' => AIProviderFactory::activeModel($resolvedAi['name']),
